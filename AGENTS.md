@@ -65,6 +65,14 @@ Pedestrians, when they arrive, are generic made-up people. They never depict rea
 
 This repository is open source. Only commit files that may be redistributed: CC0, CC BY 4.0 with credit, or own work. Anything that is not made in code gets a row in an `ASSETS.md` with its source and licence.
 
+Sound effects come from `npm run sounds`, which generates them with ElevenLabs on a paid plan (commercial use allowed) and rewrites `ASSETS.md`. Never commit an API key; the script reads `ELEVENLABS_API_KEY` from the environment.
+
+## Sound
+
+- Every sound plays through `createAudio` in `src/audio/audio.ts`, on the engine, effects or HUD bus. No `new Audio()` or extra `AudioContext`.
+- How loud and how high a sound plays is decided in `src/audio/mix.ts` from game state, with every number in `MIX`, and is tested in `mix.test.ts`.
+- A new sound is a new entry in `SOUND_SPECS` plus the generated file. Prefer two or three variants for sounds that repeat often.
+
 ## Running things
 
 Verify with `npm run typecheck`, `npm test` and `npm run build`. Start the dev server only when the person asked to see or play the game in that session.

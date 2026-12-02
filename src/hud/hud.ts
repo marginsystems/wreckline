@@ -32,6 +32,7 @@ export interface Hud {
   showStart(): void;
   showResult(result: HudResult): void;
   hidePanels(): void;
+  setMuted(muted: boolean): void;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
@@ -62,6 +63,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['A D / ← →', 'Steer'],
   ['Space', 'Handbrake'],
   ['R', 'Flip back over'],
+  ['M', 'Sound on, off'],
   ['Enter', 'Start'],
 ];
 
@@ -111,7 +113,9 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
   againButton.addEventListener('click', onStart);
   over.append(element('h2', 'over-title', "Time's up"), overScore, overNote, overStats, againButton);
 
-  root.append(timeBox, scoreBox, feed, speed, countdown, start, over);
+  const mute = element('div', 'mute', 'Sound off');
+
+  root.append(timeBox, scoreBox, feed, speed, countdown, start, over, mute);
 
   const timeSpring: SpringState = { x: 0, v: 0 };
   const scoreSpring: SpringState = { x: 0, v: 0 };
@@ -202,6 +206,9 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
     hidePanels() {
       setShown(start, false);
       setShown(over, false);
+    },
+    setMuted(muted) {
+      setShown(mute, muted);
     },
   };
 }

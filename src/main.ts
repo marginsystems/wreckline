@@ -1,7 +1,9 @@
 import './styles/hud.css';
 import { ARENA, createArena, disposeArena, initPhysics, stepArena, type Arena } from '../sim/arena.ts';
 import { IDLE_INPUT, rightCar } from '../sim/car.ts';
-import { awardAir, awardSmash, createRound, startCountdown, stepRound, type Award } from '../sim/round.ts';
+import { awardAir, awardSmash, createRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
+import { createAudio } from './audio/audio.ts';
+import { MIX, SMASH_SOUNDS, comboRate, impactVoice, landVoice, roundCues, smashVoice } from './audio/mix.ts';
 import { buildTown } from '../sim/town.ts';
 import { ChaseCamera, CHASE } from './camera/chase-camera.ts';
 import { createHud } from './hud/hud.ts';
@@ -15,6 +17,8 @@ import { createTownView } from './world/town-view.ts';
 const LOOP = {
   maxFrameSeconds: 0.1,
 } as const;
+
+const PLAIN = { gain: 1, rate: 1 } as const;
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game');
@@ -33,10 +37,14 @@ async function boot(): Promise<void> {
   const chase = new ChaseCamera();
   const controls = createControls(window);
   const round = createRound();
+  const audio = createAudio();
   let best = loadBest();
+  let impactCooldown = 0;
 
   function start(): void {
+    audio.unlock();
     if (round.phase === 'countdown' || round.phase === 'running') return;
+    audio.play('click', PLAIN, 'hud');
     if (round.phase === 'over') {
       disposeArena(arena);
       arena = createArena(town);
@@ -49,9 +57,13 @@ async function boot(): Promise<void> {
 
   const hud = createHud(root, start);
   hud.showStart();
+  hud.setMuted(audio.muted);
 
-  function grant(award: Award | null): void {
-    if (award) hud.award(award);
+  function grant(award: Award | null, previousMultiplier: number): void {
+    if (!award) return;
+    hud.award(award);
+    if (award.source.type === 'air') audio.play('bonus', PLAIN, 'hud');
+    else if (award.multiplier > previousMultiplier) audio.play('combo', { gain: 1, rate: comboRate(award.multiplier) }, 'hud');
   }
 
   function finish(): void {
@@ -74,18 +86,38 @@ async function boot(): Promise<void> {
     const sampled = controls.read();
     if (controls.consume('Enter')) start();
     if (controls.consume('KeyR') && round.phase === 'running') rightCar(arena.car);
+    if (controls.consume('KeyM')) hud.setMuted(audio.toggleMute());
     while (pending >= ARENA.timestep) {
       pending -= ARENA.timestep;
       const input = round.phase === 'running' ? sampled : IDLE_INPUT;
       const before = round.phase;
+      const snapshot = { phase: round.phase, countdown: round.countdown, timeLeft: round.timeLeft };
+      const speedBefore = arena.car.state.speed;
       const events = stepArena(arena, input);
       stepRound(round, ARENA.timestep);
-      for (const kind of events.smashed) grant(awardSmash(round, kind));
-      if (events.landedAir > 0) grant(awardAir(round, events.landedAir));
+      for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');
+      for (const kind of events.smashed) {
+        audio.play(SMASH_SOUNDS[kind], smashVoice(speedBefore, Math.random()), 'effects');
+        const previous = multiplierFor(round.combo);
+        grant(awardSmash(round, kind), previous);
+      }
+      const landing = landVoice(events.landedAir);
+      if (landing) audio.play('land', landing, 'effects');
+      if (events.landedAir > 0) {
+        const previous = multiplierFor(round.combo);
+        grant(awardAir(round, events.landedAir), previous);
+      }
+      impactCooldown = Math.max(0, impactCooldown - ARENA.timestep);
+      const impact = events.smashed.length === 0 && impactCooldown === 0 ? impactVoice(arena.car.state.impact, Math.random()) : null;
+      if (impact) {
+        audio.play('impact-wall', impact, 'effects');
+        impactCooldown = MIX.impactCooldown;
+      }
       if (arena.car.state.impact > 0) chase.shake(arena.car.state.impact * CHASE.shakePerImpact);
       if (before === 'running' && round.phase === 'over') finish();
     }
     props.update();
+    audio.drive(arena.car.state, round.phase === 'running' ? sampled : IDLE_INPUT);
     carView.update(arena.car.state);
     chase.update(stage.camera, arena.car.state, dt);
     stage.follow(arena.car.state.x, arena.car.state.z);
@@ -95,7 +127,7 @@ async function boot(): Promise<void> {
   }
   requestAnimationFrame(frame);
 
-  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, get arena() { return arena; } } });
+  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, get arena() { return arena; } } });
 }
 
 void boot();

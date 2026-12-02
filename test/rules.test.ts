@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const ROOTS = ['src', 'sim', 'test'];
+const ROOTS = ['src', 'sim', 'test', 'tools'];
 const CODE = /\.(ts|css)$/;
 const MAX_LINES = 800;
 

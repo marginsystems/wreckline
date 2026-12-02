@@ -38,6 +38,7 @@ Then open http://localhost:5191.
 | Space | Handbrake (slides the rear) |
 | R | Flip the car back over |
 | Enter | Start, or start again |
+| M | Sound on or off |
 
 A gamepad works too: triggers drive and brake, the left stick steers, X is the handbrake and A or Start begins a round.
 
@@ -49,6 +50,18 @@ A gamepad works too: triggers drive and brake, the left stick steers, X is the h
 - Landing after more than 0.6 seconds in the air scores an air bonus.
 - When the clock runs out the round ends and your best score is kept in the browser.
 
+## Sound
+
+The engine rises in pitch with speed, the tyres squeal when the car slides, and every kind of prop breaks with its own sound. The countdown, combos, bonuses and the final seconds have their own cues. Press M to mute; the game remembers it.
+
+The sound effects were generated for Wreckline with the ElevenLabs sound effects API and are listed in [ASSETS.md](ASSETS.md). Their prompts live in `src/audio/sound-specs.ts`. To make a missing sound, or to replace one, you need ffmpeg and an ElevenLabs key:
+
+```bash
+ELEVENLABS_API_KEY=your-key npm run sounds -- smash-crate --force
+```
+
+Without a name it generates every missing file. `--force` replaces files that exist. The script brings every file to the same peak level and trims silence at the start of one-shot sounds.
+
 ## How the code is laid out
 
 - `sim/` is the game itself, with no Three.js and no DOM, so it runs and is tested in Node:
@@ -57,7 +70,8 @@ A gamepad works too: triggers drive and brake, the left stick steers, X is the h
   - `props.ts`: what each prop is made of, weighs and is worth.
   - `car.ts`: the car on Rapier's raycast vehicle, with arcade assists (downforce, speed-sensitive steering, a handbrake that loosens the rear, and righting itself when stuck on its roof).
   - `arena.ts`: the physics world, and which props count as wrecked.
-- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `camera/`, `hud/`.
+- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
+- `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
 
 ```bash
 npm test
