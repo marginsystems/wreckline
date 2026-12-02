@@ -1,0 +1,207 @@
+import type { CarState } from '../../sim/car.ts';
+import { ROUND, isLowTime, type Award, type RoundPhase, type RoundState } from '../../sim/round.ts';
+import { damp } from '../../sim/math.ts';
+import { installSpringVariables, springSeconds, stepSpring, UI_SPRINGS, type SpringState } from '../ui-spring.ts';
+import { createSwapText } from './swap-text.ts';
+
+export const HUD = {
+  textHz: 30,
+  feedSeconds: 1.9,
+  feedMax: 6,
+  flyoutSeconds: 0.9,
+  bumpPerSecond: 0.06,
+  bumpMax: 0.9,
+  scoreBump: 0.5,
+  heartbeat: 0.55,
+  countdownLingerSeconds: 0.8,
+  kmhPerMetre: 3.6,
+  rollRate: 9,
+} as const;
+
+export interface HudResult {
+  readonly score: number;
+  readonly best: number;
+  readonly newBest: boolean;
+  readonly smashed: number;
+  readonly bestCombo: number;
+}
+
+export interface Hud {
+  update(round: RoundState, car: CarState, dt: number): void;
+  award(award: Award): void;
+  showStart(): void;
+  showResult(result: HudResult): void;
+  hidePanels(): void;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function enter(node: HTMLElement): void {
+  node.classList.add('before');
+  void node.offsetWidth;
+  node.classList.remove('before');
+}
+
+function leave(node: HTMLElement): void {
+  node.classList.add('after');
+  window.setTimeout(() => node.remove(), springSeconds(UI_SPRINGS.smooth) * 1000);
+}
+
+const formatTime = (seconds: number): string => seconds.toFixed(1);
+
+const formatScore = (score: number): string => score.toLocaleString('en-US');
+
+const CONTROLS: readonly (readonly [string, string])[] = [
+  ['W / ↑', 'Drive'],
+  ['S / ↓', 'Brake, reverse'],
+  ['A D / ← →', 'Steer'],
+  ['Space', 'Handbrake'],
+  ['R', 'Flip back over'],
+  ['Enter', 'Start'],
+];
+
+export function createHud(root: HTMLElement, onStart: () => void): Hud {
+  installSpringVariables(document.documentElement.style);
+
+  const timeBox = element('div', 'time-box');
+  const timeValue = element('div', 'time', formatTime(ROUND.startSeconds));
+  const flyouts = element('div', 'flyouts');
+  timeBox.append(element('div', 'label', 'Time'), timeValue, flyouts);
+
+  const scoreBox = element('div', 'score-box');
+  const score = element('div', 'score-value', '0');
+  const combo = element('div', 'combo');
+  const comboText = createSwapText('combo-value', '×2');
+  const comboBar = element('div', 'combo-bar');
+  const comboFill = element('div', 'combo-fill');
+  comboBar.append(comboFill);
+  combo.append(comboText.element, comboBar);
+  scoreBox.append(element('div', 'label', 'Score'), score, combo);
+
+  const feed = element('div', 'feed');
+  const speed = element('div', 'speed');
+  const speedValue = element('span', 'speed-value', '0');
+  speed.append(speedValue, element('span', 'speed-unit', 'km/h'));
+
+  const countdown = element('div', 'countdown');
+  const countdownText = createSwapText('countdown-value', '');
+  countdown.append(countdownText.element);
+
+  const start = element('div', 'panel start');
+  const keys = element('ul', 'keys');
+  for (const [key, action] of CONTROLS) {
+    const row = element('li', '');
+    row.append(element('kbd', '', key), element('span', '', action));
+    keys.append(row);
+  }
+  const startButton = element('button', 'go', 'Start');
+  startButton.addEventListener('click', onStart);
+  start.append(element('h1', 'title', 'Wreckline'), element('p', 'tagline', 'Smash everything in town. Every wreck buys back time.'), keys, startButton);
+
+  const over = element('div', 'panel over');
+  const overScore = element('div', 'over-score');
+  const overNote = element('div', 'over-note');
+  const overStats = element('div', 'over-stats');
+  const againButton = element('button', 'go', 'Again');
+  againButton.addEventListener('click', onStart);
+  over.append(element('h2', 'over-title', "Time's up"), overScore, overNote, overStats, againButton);
+
+  root.append(timeBox, scoreBox, feed, speed, countdown, start, over);
+
+  const timeSpring: SpringState = { x: 0, v: 0 };
+  const scoreSpring: SpringState = { x: 0, v: 0 };
+  let textClock = 0;
+  let lastPhase: RoundPhase = 'ready';
+  let lastSecond = -1;
+  let countdownLinger = 0;
+  let shownTime: number = ROUND.startSeconds;
+  let shownScore = 0;
+
+  function setShown(node: HTMLElement, shown: boolean): void {
+    node.classList.toggle('shown', shown);
+  }
+
+  return {
+    update(round, car, dt) {
+      stepSpring(timeSpring, 0, UI_SPRINGS.bouncy, dt);
+      stepSpring(scoreSpring, 0, UI_SPRINGS.bouncy, dt);
+      timeValue.style.transform = `scale(${1 + timeSpring.x})`;
+      score.style.transform = `scale(${1 + scoreSpring.x})`;
+      comboFill.style.transform = `scaleX(${round.comboTimer / ROUND.comboWindow})`;
+
+      const low = isLowTime(round);
+      timeValue.classList.toggle('low', low);
+      const second = Math.ceil(round.timeLeft);
+      if (low && second !== lastSecond) timeSpring.v += HUD.heartbeat * 6;
+      lastSecond = second;
+
+      setShown(combo, round.combo >= 2);
+      if (round.combo >= 2) comboText.set(`×${Math.min(round.combo, ROUND.maxMultiplier)}`);
+
+      if (round.phase !== lastPhase) {
+        if (round.phase === 'running') countdownLinger = HUD.countdownLingerSeconds;
+        setShown(timeBox, round.phase !== 'ready');
+        setShown(scoreBox, round.phase !== 'ready');
+        setShown(speed, round.phase === 'running' || round.phase === 'countdown');
+        lastPhase = round.phase;
+      }
+      if (round.phase === 'countdown') {
+        setShown(countdown, true);
+        countdownText.set(String(Math.ceil(round.countdown)));
+      } else if (countdownLinger > 0) {
+        countdownText.set('Go');
+        countdownLinger -= dt;
+        if (countdownLinger <= 0) setShown(countdown, false);
+      }
+
+      shownTime = round.timeLeft > shownTime ? damp(shownTime, round.timeLeft, HUD.rollRate, dt) : round.timeLeft;
+      shownScore = damp(shownScore, round.score, HUD.rollRate, dt);
+      textClock += dt;
+      if (textClock < 1 / HUD.textHz) return;
+      textClock = 0;
+      timeValue.textContent = formatTime(shownTime);
+      score.textContent = formatScore(Math.abs(shownScore - round.score) < 0.5 ? round.score : Math.round(shownScore));
+      speedValue.textContent = String(Math.round(Math.abs(car.forwardSpeed) * HUD.kmhPerMetre));
+    },
+    award(award) {
+      const line = element('div', 'feed-line');
+      const name = award.source.type === 'air' ? `Air ${award.source.seconds.toFixed(1)}s` : award.label;
+      line.append(element('span', 'feed-name', name), element('span', 'feed-points', `+${formatScore(award.points)}`));
+      if (award.multiplier > 1) line.append(element('span', 'feed-multiplier', `×${award.multiplier}`));
+      feed.prepend(line);
+      enter(line);
+      window.setTimeout(() => leave(line), HUD.feedSeconds * 1000);
+      const lines = Array.from(feed.children).filter((child): child is HTMLElement => child instanceof HTMLElement && !child.classList.contains('after'));
+      for (const extra of lines.slice(HUD.feedMax)) leave(extra);
+
+      const flyout = element('div', 'flyout', `+${award.seconds.toFixed(1)}s`);
+      flyouts.append(flyout);
+      enter(flyout);
+      window.setTimeout(() => leave(flyout), HUD.flyoutSeconds * 1000);
+
+      timeSpring.v += Math.min(HUD.bumpMax, award.seconds * HUD.bumpPerSecond * 10);
+      scoreSpring.v += HUD.scoreBump * Math.min(4, award.multiplier) * 0.6;
+    },
+    showStart() {
+      setShown(over, false);
+      setShown(start, true);
+    },
+    showResult(result) {
+      overScore.textContent = formatScore(result.score);
+      overNote.textContent = result.newBest ? 'New best' : `Best ${formatScore(result.best)}`;
+      overNote.classList.toggle('best', result.newBest);
+      overStats.textContent = `${result.smashed} smashed · best combo ×${Math.min(result.bestCombo, ROUND.maxMultiplier)}`;
+      setShown(start, false);
+      setShown(over, true);
+    },
+    hidePanels() {
+      setShown(start, false);
+      setShown(over, false);
+    },
+  };
+}

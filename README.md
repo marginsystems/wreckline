@@ -1,0 +1,79 @@
+# Wreckline
+
+An arcade wrecking game in the browser, on Three.js, Rapier and TypeScript. You drive a spiked car through a blocky town against the clock. Everything you knock over scores points and buys back a little time. Chain wrecks for a multiplier, launch off ramps for air bonuses, and keep going until the clock hits zero.
+
+Open source under the MIT licence. Everything in this repository is made for the game: the town, the car and the props are built in code, and the textures are drawn on canvases at load.
+
+![The plaza](docs/plaza.jpg)
+
+![A parked car and a bench in one combo](docs/smash.jpg)
+
+![The start screen](docs/start.jpg)
+
+![Time's up](docs/times-up.jpg)
+
+## Run it
+
+You need Node 22.18 or later.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:5191.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W or ↑ | Drive |
+| S or ↓ | Brake, then reverse |
+| A D or ← → | Steer |
+| Space | Handbrake (slides the rear) |
+| R | Flip the car back over |
+| Enter | Start, or start again |
+
+A gamepad works too: triggers drive and brake, the left stick steers, X is the handbrake and A or Start begins a round.
+
+## How a round works
+
+- The clock starts at 60 seconds after a 3, 2, 1 countdown.
+- Every prop you knock over scores points and adds time: a cone is worth a little, a lamp post more, a parked car the most.
+- Wrecks within 3 seconds of each other build a combo, up to ×8. The combo multiplies points, not time.
+- Landing after more than 0.6 seconds in the air scores an air bonus.
+- When the clock runs out the round ends and your best score is kept in the browser.
+
+## How the code is laid out
+
+- `sim/` is the game itself, with no Three.js and no DOM, so it runs and is tested in Node:
+  - `round.ts`: the clock, scoring, combos and air bonuses.
+  - `town.ts`: the town layout, built from a seed (blocks of buildings, two parks, two car parks, a plaza with ramps, props along every sidewalk).
+  - `props.ts`: what each prop is made of, weighs and is worth.
+  - `car.ts`: the car on Rapier's raycast vehicle, with arcade assists (downforce, speed-sensitive steering, a handbrake that loosens the rear, and righting itself when stuck on its roof).
+  - `arena.ts`: the physics world, and which props count as wrecked.
+- `src/` draws it and reads input: `render/` (the low-resolution, pixelated stage), `world/` (town, props, car), `camera/`, `hud/`.
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+## Roadmap
+
+1. **Drive and clock** (this): one town, one car, props to smash, the timer and scoring.
+2. **Car-on-car combat**: damage by impact speed and angle, car health, wrecking.
+3. **Rival cars**: four to six AI opponents that hunt, ram and flee.
+4. **Pedestrians**: crowds on the sidewalks that scatter, and score when hit.
+5. **Car select**: fast and fragile, balanced, slow and heavy; upgrades between rounds.
+6. **Power-ups**: barrels with an electric shock pulse, nitro, mines, extra time and more.
+7. **More arenas**: an industrial yard and a stadium bowl.
+8. **Polish**: sound, deforming car bodies, touch controls and a leaderboard.
+
+Wreckline is an original game in the vehicular-combat genre. It does not use the name, characters, cars, levels, art or sounds of any existing game.

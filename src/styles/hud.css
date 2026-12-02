@@ -1,0 +1,409 @@
+:root {
+  --ink: #f6efe2;
+  --dim: rgba(246, 239, 226, 0.62);
+  --hot: #ff5a3c;
+  --gold: #ffcf5a;
+  --glass: rgba(24, 16, 12, 0.52);
+  --shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  --display: Impact, Haettenschweiler, 'Arial Narrow Bold', 'Franklin Gothic Bold', sans-serif;
+  --body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1410;
+  color: var(--ink);
+  font-family: var(--body);
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: var(--shadow);
+}
+
+.label {
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.time-box,
+.score-box,
+.speed,
+.countdown,
+.combo {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity var(--spring-smooth-ms) var(--spring-smooth), transform var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+
+.time-box.shown,
+.score-box.shown,
+.speed.shown,
+.countdown.shown,
+.combo.shown {
+  opacity: 1;
+  transform: none;
+}
+
+.time-box {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  translate: -50% 0;
+  text-align: center;
+}
+
+.time {
+  font-family: var(--display);
+  font-size: 58px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  transform-origin: 50% 60%;
+  transition: color var(--spring-smooth-ms) var(--spring-smooth);
+}
+
+.time.low {
+  color: var(--hot);
+}
+
+.flyouts {
+  position: relative;
+  height: 28px;
+}
+
+.flyout {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  translate: -50% 0;
+  font-family: var(--display);
+  font-size: 22px;
+  color: var(--gold);
+  transition: opacity var(--spring-smooth-ms) var(--spring-smooth), transform var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+
+.flyout.before {
+  opacity: 0;
+  transform: translateY(10px) scale(0.8);
+}
+
+.flyout.after {
+  opacity: 0;
+  transform: translateY(-22px);
+}
+
+.score-box {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+}
+
+.score-value {
+  font-family: var(--display);
+  font-size: 40px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  transform-origin: 0 60%;
+}
+
+.combo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.combo-value {
+  font-family: var(--display);
+  font-size: 26px;
+  color: var(--gold);
+}
+
+.combo-bar {
+  width: 92px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(246, 239, 226, 0.18);
+  overflow: hidden;
+}
+
+.combo-fill {
+  height: 100%;
+  background: var(--gold);
+  transform-origin: 0 50%;
+}
+
+.feed {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.feed-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--glass);
+  transition: opacity var(--spring-smooth-ms) var(--spring-smooth), transform var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+
+.feed-line.before {
+  opacity: 0;
+  transform: translateX(26px) scale(0.92);
+}
+
+.feed-line.after {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.feed-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.feed-points {
+  font-family: var(--display);
+  font-size: 18px;
+}
+
+.feed-multiplier {
+  font-family: var(--display);
+  font-size: 16px;
+  color: var(--gold);
+}
+
+.speed {
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.speed-value {
+  font-family: var(--display);
+  font-size: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-unit {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.countdown {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.countdown-value {
+  font-family: var(--display);
+  font-size: 120px;
+  line-height: 1;
+}
+
+.swap {
+  position: relative;
+  display: inline-grid;
+}
+
+.swap > span {
+  grid-area: 1 / 1;
+  justify-self: center;
+  transition: opacity var(--spring-snappy-ms) var(--spring-snappy), transform var(--spring-bouncy-ms) var(--spring-bouncy), filter var(--spring-snappy-ms) var(--spring-snappy);
+}
+
+.swap > span.before {
+  opacity: 0;
+  transform: translateY(0.55em) scale(0.92);
+  filter: blur(4px);
+}
+
+.swap > span.after {
+  opacity: 0;
+  transform: translateY(-0.55em) scale(0.92);
+  filter: blur(4px);
+}
+
+.panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(440px, calc(100vw - 32px));
+  translate: -50% -50%;
+  padding: 26px 28px 24px;
+  border-radius: 8px;
+  background: var(--glass);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(18px) scale(0.96);
+  pointer-events: none;
+  transition: opacity var(--spring-smooth-ms) var(--spring-smooth), transform var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+
+.panel.shown {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--hot);
+}
+
+.tagline {
+  margin: 8px 0 18px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 6px 16px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  text-align: left;
+}
+
+.keys li {
+  display: contents;
+}
+
+.keys kbd {
+  font-family: var(--body);
+  font-weight: 700;
+  color: var(--gold);
+  text-align: right;
+}
+
+.keys span {
+  color: var(--dim);
+}
+
+.go {
+  padding: 10px 30px;
+  border: none;
+  border-radius: 6px;
+  background: var(--hot);
+  color: #1b1410;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy), background-color var(--spring-snappy-ms) var(--spring-snappy);
+}
+
+.go:hover {
+  background: #ff7a5c;
+}
+
+.go:active {
+  transform: scale(0.95);
+}
+
+.over-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.over-score {
+  margin-top: 6px;
+  font-family: var(--display);
+  font-size: 72px;
+  line-height: 1;
+}
+
+.over-note {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.over-note.best {
+  color: var(--gold);
+}
+
+.over-stats {
+  margin: 12px 0 20px;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+@media (max-width: 640px) {
+  .time {
+    font-size: 44px;
+  }
+
+  .score-value {
+    font-size: 30px;
+  }
+
+  .feed {
+    top: auto;
+    bottom: 80px;
+  }
+
+  .title {
+    font-size: 48px;
+  }
+}
