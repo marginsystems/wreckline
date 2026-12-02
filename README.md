@@ -50,6 +50,8 @@ A gamepad works too: triggers drive and brake, the left stick steers, X is the h
 - Landing after more than 0.6 seconds in the air scores an air bonus.
 - When the clock runs out the round ends and your best score is kept in the browser.
 
+Every wreck pops a comic starburst, throws debris in the prop's colours and kicks up dust. Sliding or pulling the handbrake leaves skid marks on the road for the rest of the round.
+
 ## Sound
 
 The engine rises in pitch with speed, the tyres squeal when the car slides, and every kind of prop breaks with its own sound. The countdown, combos, bonuses and the final seconds have their own cues. Press M to mute; the game remembers it.
@@ -70,7 +72,7 @@ Without a name it generates every missing file. `--force` replaces files that ex
   - `props.ts`: what each prop is made of, weighs and is worth.
   - `car.ts`: the car on Rapier's raycast vehicle, with arcade assists (downforce, speed-sensitive steering, a handbrake that loosens the rear, and righting itself when stuck on its roof).
   - `arena.ts`: the physics world, and which props count as wrecked.
-- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
+- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
 - `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
 
 ```bash

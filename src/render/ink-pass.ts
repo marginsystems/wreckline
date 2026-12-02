@@ -128,12 +128,15 @@ export class InkPass {
     scene.background = null;
     scene.fog = null;
     scene.overrideMaterial = this.normalMaterial;
+    const shown = hideFromNormals.map((object) => object.visible);
     for (const object of hideFromNormals) object.visible = false;
     renderer.setClearColor(this.flatNormalColour, 1);
     renderer.setRenderTarget(this.normalTarget);
     renderer.clear();
     renderer.render(scene, camera);
-    for (const object of hideFromNormals) object.visible = true;
+    hideFromNormals.forEach((object, i) => {
+      object.visible = shown[i] ?? true;
+    });
     scene.overrideMaterial = null;
     scene.background = background;
     scene.fog = fog;

@@ -4,12 +4,14 @@ import { IDLE_INPUT, rightCar } from '../sim/car.ts';
 import { awardAir, awardSmash, createRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
 import { createAudio } from './audio/audio.ts';
 import { MIX, SMASH_SOUNDS, comboRate, impactVoice, landVoice, roundCues, smashVoice } from './audio/mix.ts';
-import { buildTown } from '../sim/town.ts';
+import { buildTown, slabHeightAt } from '../sim/town.ts';
 import { ChaseCamera, CHASE } from './camera/chase-camera.ts';
 import { createHud } from './hud/hud.ts';
 import { createControls } from './input.ts';
 import { loadBest, saveBest } from './best-score.ts';
 import { createStage } from './render/stage.ts';
+import { clearFx, createFx, emitSmash, rearWheels, skidStrength, stepFx, trackSkids } from './effects/fx.ts';
+import { createFxView } from './effects/fx-view.ts';
 import { createCarView } from './world/car-view.ts';
 import { createPropView } from './world/prop-view.ts';
 import { createTownView } from './world/town-view.ts';
@@ -34,6 +36,11 @@ async function boot(): Promise<void> {
   stage.scene.add(props.object);
   const carView = createCarView();
   stage.scene.add(carView.object);
+  const fx = createFx();
+  const fxView = createFxView();
+  stage.scene.add(fxView.object);
+  stage.hideFromInk(fxView.unInked);
+  const floorAt = (x: number, z: number): number => slabHeightAt(town, x, z);
   const chase = new ChaseCamera();
   const controls = createControls(window);
   const round = createRound();
@@ -49,6 +56,7 @@ async function boot(): Promise<void> {
       disposeArena(arena);
       arena = createArena(town);
       props.bind(arena.props);
+      clearFx(fx);
     }
     startCountdown(round);
     hud.hidePanels();
@@ -101,6 +109,9 @@ async function boot(): Promise<void> {
         const previous = multiplierFor(round.combo);
         grant(awardSmash(round, kind), previous);
       }
+      for (const hit of events.hits) emitSmash(fx, hit.kind, hit, arena.car.state, Math.random);
+      trackSkids(fx, rearWheels(arena.car.state), skidStrength(arena.car.state, input), floorAt);
+      stepFx(fx, ARENA.timestep, floorAt);
       const landing = landVoice(events.landedAir);
       if (landing) audio.play('land', landing, 'effects');
       if (events.landedAir > 0) {
@@ -119,6 +130,7 @@ async function boot(): Promise<void> {
     props.update();
     audio.drive(arena.car.state, round.phase === 'running' ? sampled : IDLE_INPUT);
     carView.update(arena.car.state);
+    fxView.update(fx, stage.camera);
     chase.update(stage.camera, arena.car.state, dt);
     stage.follow(arena.car.state.x, arena.car.state.z);
     stage.render();
@@ -127,7 +139,7 @@ async function boot(): Promise<void> {
   }
   requestAnimationFrame(frame);
 
-  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, get arena() { return arena; } } });
+  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, fx, get arena() { return arena; } } });
 }
 
 void boot();

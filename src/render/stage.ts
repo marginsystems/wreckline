@@ -28,6 +28,7 @@ export interface Stage {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   follow(x: number, z: number): void;
+  hideFromInk(object: THREE.Object3D): void;
   render(): void;
 }
 
@@ -59,6 +60,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   scene.add(sun, sun.target);
 
   const ink = new InkPass();
+  const unInked: THREE.Object3D[] = [sky];
 
   function resize(): void {
     const ratio = Math.min(RENDER.maxPixelRatio, window.devicePixelRatio || 1);
@@ -82,8 +84,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       sun.position.set(x + RENDER.sunOffset.x, RENDER.sunOffset.y, z + RENDER.sunOffset.z);
       sky.position.copy(camera.position);
     },
+    hideFromInk(object) {
+      unInked.push(object);
+    },
     render() {
-      ink.render(renderer, scene, camera, [sky]);
+      ink.render(renderer, scene, camera, unInked);
     },
   };
 }

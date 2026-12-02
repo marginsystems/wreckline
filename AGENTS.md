@@ -53,7 +53,8 @@ The picture is a cel-shaded comic book: hand-inked outlines, flat bands of light
 - Only props whose bodies are awake update their instance matrices each frame.
 - The shadow map follows the car and covers `RENDER.shadowReach` metres around it.
 - The ink pass costs one extra scene render with a normal override material, plus one full-screen composite. Keep it to that: no further full-scene passes.
-- Keep a frame at or under about 110 draw calls across all passes, checked with `renderer.info` with `autoReset` off.
+- Keep a frame at or under about 120 draw calls across all passes with smash effects on screen, checked with `renderer.info` with `autoReset` off.
+- Smash effects and skid marks are one `InstancedMesh` each (`src/effects/fx-view.ts`), hidden while empty. Their motion lives in `src/effects/fx.ts` with tests, every number in `FX`. Skid marks are left out of the ink pass with `stage.hideFromInk`.
 
 ## Content
 

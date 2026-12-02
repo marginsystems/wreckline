@@ -29,8 +29,16 @@ export interface Arena {
   readonly town: Town;
 }
 
+export interface SmashHit {
+  readonly kind: PropKind;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
 export interface StepEvents {
   readonly smashed: PropKind[];
+  readonly hits: SmashHit[];
   landedAir: number;
 }
 
@@ -96,7 +104,7 @@ function knocked(prop: PropBody): boolean {
 }
 
 export function stepArena(arena: Arena, input: CarInput): StepEvents {
-  const events: StepEvents = { smashed: [], landedAir: 0 };
+  const events: StepEvents = { smashed: [], hits: [], landedAir: 0 };
   const airBefore = arena.car.state.airborne;
   driveCar(arena.car, input, ARENA.timestep);
   arena.world.step();
@@ -107,6 +115,8 @@ export function stepArena(arena: Arena, input: CarInput): StepEvents {
     if (knocked(prop)) {
       prop.smashed = true;
       events.smashed.push(prop.kind);
+      const at = prop.body.translation();
+      events.hits.push({ kind: prop.kind, x: at.x, y: at.y, z: at.z });
     }
   }
   return events;
