@@ -44,16 +44,17 @@ export class MeshBuilder {
     return this;
   }
 
-  box(cx: number, y0: number, cz: number, w: number, h: number, d: number, uvMetre: number, faces: BoxFaces = {}, yaw = 0): this {
+  box(cx: number, y0: number, cz: number, w: number, h: number, d: number, uvMetre: number, faces: BoxFaces = {}, yaw = 0, uvMetreV: number = uvMetre): this {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const at = (x: number, y: number, z: number): Vec3 => [cx + x * cos + z * sin, y0 + y, cz - x * sin + z * cos];
     const hw = w / 2, hd = d / 2;
     const s = 1 / uvMetre;
+    const t = 1 / uvMetreV;
     if (faces.sides ?? true) {
-      this.quad(at(-hw, 0, hd), at(hw, 0, hd), at(hw, h, hd), at(-hw, h, hd), w * s, h * s);
-      this.quad(at(hw, 0, -hd), at(-hw, 0, -hd), at(-hw, h, -hd), at(hw, h, -hd), w * s, h * s);
-      this.quad(at(hw, 0, hd), at(hw, 0, -hd), at(hw, h, -hd), at(hw, h, hd), d * s, h * s);
-      this.quad(at(-hw, 0, -hd), at(-hw, 0, hd), at(-hw, h, hd), at(-hw, h, -hd), d * s, h * s);
+      this.quad(at(-hw, 0, hd), at(hw, 0, hd), at(hw, h, hd), at(-hw, h, hd), w * s, h * t);
+      this.quad(at(hw, 0, -hd), at(-hw, 0, -hd), at(-hw, h, -hd), at(hw, h, -hd), w * s, h * t);
+      this.quad(at(hw, 0, hd), at(hw, 0, -hd), at(hw, h, -hd), at(hw, h, hd), d * s, h * t);
+      this.quad(at(-hw, 0, -hd), at(-hw, 0, hd), at(-hw, h, hd), at(-hw, h, -hd), d * s, h * t);
     }
     if (faces.top ?? true) this.quad(at(-hw, h, hd), at(hw, h, hd), at(hw, h, -hd), at(-hw, h, -hd), w * s, d * s);
     if (faces.bottom ?? false) this.quad(at(-hw, 0, -hd), at(hw, 0, -hd), at(hw, 0, hd), at(-hw, 0, hd), w * s, d * s);

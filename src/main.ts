@@ -95,7 +95,7 @@ async function boot(): Promise<void> {
   }
   requestAnimationFrame(frame);
 
-  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, get arena() { return arena; } } });
+  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, get arena() { return arena; } } });
 }
 
 void boot();

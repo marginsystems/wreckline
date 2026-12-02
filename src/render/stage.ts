@@ -1,24 +1,26 @@
 import * as THREE from 'three';
+import { InkPass } from './ink-pass.ts';
+import { createSkyDome } from './sky-dome.ts';
 
 export const RENDER = {
-  pixelHeight: 360,
-  minPixelHeight: 240,
-  maxPixelScale: 4,
+  maxPixelRatio: 2,
   fov: 62,
   near: 0.3,
-  far: 520,
-  sky: 0xd9a77a,
-  horizon: 0xe8c39a,
-  fogNear: 90,
-  fogFar: 330,
-  sunColor: 0xffe2b8,
-  sunIntensity: 2.4,
-  sunOffset: new THREE.Vector3(-60, 110, -40),
-  skyLight: 0xbfd0e8,
-  groundLight: 0x6b5340,
-  hemiIntensity: 1.35,
-  shadowSize: 1024,
-  shadowReach: 70,
+  far: 620,
+  horizon: 0xf0c89a,
+  fogNear: 140,
+  fogFar: 470,
+  sunColor: 0xfff0d8,
+  sunIntensity: 2.6,
+  sunOffset: new THREE.Vector3(-70, 120, -45),
+  skyLight: 0xcfe0f2,
+  groundLight: 0x8a6c50,
+  hemiIntensity: 1.25,
+  exposure: 1.08,
+  shadowSize: 2048,
+  shadowReach: 80,
+  shadowBias: -0.0006,
+  shadowNormalBias: 0.04,
 } as const;
 
 export interface Stage {
@@ -29,55 +31,42 @@ export interface Stage {
   render(): void;
 }
 
-function skyTexture(): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 2;
-  canvas.height = 64;
-  const context = canvas.getContext('2d');
-  if (context) {
-    const gradient = context.createLinearGradient(0, 0, 0, 64);
-    gradient.addColorStop(0, '#6f8fb4');
-    gradient.addColorStop(0.55, '#d9a77a');
-    gradient.addColorStop(1, '#e8c39a');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, 2, 64);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  return texture;
-}
-
 export function createStage(canvas: HTMLCanvasElement): Stage {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.BasicShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = RENDER.exposure;
 
   const scene = new THREE.Scene();
-  scene.background = skyTexture();
+  scene.background = new THREE.Color(RENDER.horizon);
   scene.fog = new THREE.Fog(RENDER.horizon, RENDER.fogNear, RENDER.fogFar);
 
   const camera = new THREE.PerspectiveCamera(RENDER.fov, 1, RENDER.near, RENDER.far);
+  const sky = createSkyDome(RENDER.far * 0.9);
+  scene.add(sky);
 
   scene.add(new THREE.HemisphereLight(RENDER.skyLight, RENDER.groundLight, RENDER.hemiIntensity));
   const sun = new THREE.DirectionalLight(RENDER.sunColor, RENDER.sunIntensity);
   sun.castShadow = true;
   sun.shadow.mapSize.set(RENDER.shadowSize, RENDER.shadowSize);
   const reach = RENDER.shadowReach;
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 });
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 420 });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.0015;
+  sun.shadow.bias = RENDER.shadowBias;
+  sun.shadow.normalBias = RENDER.shadowNormalBias;
   scene.add(sun, sun.target);
 
+  const ink = new InkPass();
+
   function resize(): void {
-    const scale = Math.min(RENDER.maxPixelScale, Math.max(1, window.innerHeight / RENDER.pixelHeight));
-    const height = Math.max(RENDER.minPixelHeight, Math.round(window.innerHeight / scale));
-    const width = Math.round((window.innerWidth / window.innerHeight) * height);
-    renderer.setSize(width, height, false);
+    const ratio = Math.min(RENDER.maxPixelRatio, window.devicePixelRatio || 1);
+    const width = Math.round(window.innerWidth * ratio);
+    const height = Math.round(window.innerHeight * ratio);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    ink.setSize(width, height, ratio);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
@@ -91,9 +80,10 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     follow(x, z) {
       sun.target.position.set(x, 0, z);
       sun.position.set(x + RENDER.sunOffset.x, RENDER.sunOffset.y, z + RENDER.sunOffset.z);
+      sky.position.copy(camera.position);
     },
     render() {
-      renderer.render(scene, camera);
+      ink.render(renderer, scene, camera, [sky]);
     },
   };
 }

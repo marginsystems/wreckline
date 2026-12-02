@@ -1,56 +1,78 @@
 import * as THREE from 'three';
 import { CAR, type CarState } from '../../sim/car.ts';
+import { toon } from '../render/toon.ts';
+import { carBodyParts, wheelParts, type BodyStyle } from './car-shape.ts';
 import { box, cylinder, mergeParts, part, type Part } from './parts.ts';
 
 export const CAR_LOOK = {
-  paint: 0xa8321f,
-  paintDark: 0x7a2416,
-  glass: 0x1d232b,
-  steel: 0xa7acb2,
-  spike: 0xd8d6cf,
-  tyre: 0x1b1a19,
-  hub: 0x8d9298,
-  lamp: 0xfff0c0,
-  tail: 0xd8342a,
+  paint: 0xc23b22,
+  trim: 0x2b2622,
+  glass: 0x24384c,
+  steel: 0xb9bdc2,
+  spike: 0xe6e1d4,
+  tyre: 0x232120,
+  rim: 0xd8d2c4,
+  hub: 0x5d6166,
+  lamp: 0xfff2c8,
+  tail: 0xe0402e,
+  stripe: 0xf2e6cf,
   tyreWidth: 0.34,
 } as const;
 
-function spike(at: readonly [number, number, number], turn: readonly [number, number, number], length = 0.42, radius = 0.09): Part {
-  return part(new THREE.ConeGeometry(radius, length, 5), CAR_LOOK.spike, at, turn);
+export const PLAYER_BODY: BodyStyle = {
+  length: 4.2,
+  width: 1.9,
+  bottom: -0.3,
+  belt: 0.22,
+  hoodDrop: 0.06,
+  nose: 0.08,
+  tail: 0.18,
+  frontWheelZ: CAR.wheelFrontZ,
+  rearWheelZ: CAR.wheelRearZ,
+  wheelCentreY: CAR.wheelY - CAR.suspensionRest,
+  archRadius: CAR.wheelRadius + 0.1,
+  cabinRear: -1.15,
+  cabinFront: 0.62,
+  roofRear: -0.9,
+  roofFront: 0.12,
+  roofHeight: 0.66,
+  cabinInset: 0.2,
+};
+
+function spike(at: readonly [number, number, number], turn: readonly [number, number, number], length: number, radius: number): Part[] {
+  return [
+    part(new THREE.ConeGeometry(radius, length, 10), CAR_LOOK.spike, at, turn),
+    part(cylinder(radius * 1.25, radius * 1.25, 0.05, 12), CAR_LOOK.steel, at, turn),
+  ];
 }
 
-function bodyParts(): readonly Part[] {
-  const front = CAR.halfLength;
+function armourParts(): Part[] {
+  const front = PLAYER_BODY.length / 2;
+  const halfWidth = PLAYER_BODY.width / 2;
   const parts: Part[] = [
-    part(box(1.9, 0.46, 4.1), CAR_LOOK.paint, [0, -0.08, 0]),
-    part(box(1.92, 0.14, 4.14), CAR_LOOK.paintDark, [0, -0.28, 0]),
-    part(box(1.84, 0.12, 1.4), CAR_LOOK.paint, [0, 0.19, 1.3], [-0.08, 0, 0]),
-    part(box(1.56, 0.46, 1.7), CAR_LOOK.glass, [0, 0.38, -0.35]),
-    part(box(1.6, 0.08, 1.5), CAR_LOOK.paint, [0, 0.64, -0.45]),
-    part(box(1.94, 0.08, 0.9), CAR_LOOK.paintDark, [0, 0.22, -1.6]),
-    part(box(2.12, 0.26, 0.22), CAR_LOOK.steel, [0, -0.12, front + 0.06]),
-    part(box(0.18, 0.5, 0.16), CAR_LOOK.steel, [0.7, 0.05, front + 0.02]),
-    part(box(0.18, 0.5, 0.16), CAR_LOOK.steel, [-0.7, 0.05, front + 0.02]),
-    part(box(0.36, 0.12, 0.04), CAR_LOOK.lamp, [0.62, 0.02, front - 0.03]),
-    part(box(0.36, 0.12, 0.04), CAR_LOOK.lamp, [-0.62, 0.02, front - 0.03]),
-    part(box(0.4, 0.1, 0.04), CAR_LOOK.tail, [0.6, 0.02, -front + 0.03]),
-    part(box(0.4, 0.1, 0.04), CAR_LOOK.tail, [-0.6, 0.02, -front + 0.03]),
-    part(cylinder(0.07, 0.07, 0.3, 6), CAR_LOOK.steel, [0.45, -0.24, -front - 0.05], [Math.PI / 2, 0, 0]),
-    part(cylinder(0.07, 0.07, 0.3, 6), CAR_LOOK.steel, [-0.45, -0.24, -front - 0.05], [Math.PI / 2, 0, 0]),
+    part(box(2.12, 0.3, 0.18), CAR_LOOK.steel, [0, -0.13, front + 0.12]),
+    part(box(2.0, 0.08, 0.3), CAR_LOOK.trim, [0, 0.03, front + 0.04]),
+    part(box(0.14, 0.5, 0.14), CAR_LOOK.steel, [0.62, 0.0, front + 0.1]),
+    part(box(0.14, 0.5, 0.14), CAR_LOOK.steel, [-0.62, 0.0, front + 0.1]),
+    part(box(0.6, 0.12, 0.9), CAR_LOOK.trim, [0, PLAYER_BODY.belt + 0.02, 1.15]),
+    part(box(0.5, 0.06, 0.08), CAR_LOOK.steel, [0, PLAYER_BODY.belt + 0.1, 1.58]),
+    part(box(0.36, 0.06, 2.1), CAR_LOOK.stripe, [0.32, PLAYER_BODY.belt + 0.005, 0.95]),
+    part(box(0.36, 0.06, 2.1), CAR_LOOK.stripe, [-0.32, PLAYER_BODY.belt + 0.005, 0.95]),
+    part(cylinder(0.05, 0.05, 1.58, 12), CAR_LOOK.steel, [0, PLAYER_BODY.roofHeight + 0.2, -0.55], [0, 0, Math.PI / 2]),
+    part(cylinder(0.05, 0.05, 0.26, 12), CAR_LOOK.steel, [0.7, PLAYER_BODY.roofHeight + 0.08, -0.55]),
+    part(cylinder(0.05, 0.05, 0.26, 12), CAR_LOOK.steel, [-0.7, PLAYER_BODY.roofHeight + 0.08, -0.55]),
+    part(box(1.2, 0.14, 0.12), CAR_LOOK.trim, [0, PLAYER_BODY.roofHeight + 0.24, -0.55]),
+    part(cylinder(0.08, 0.09, 0.5, 12), CAR_LOOK.steel, [0.48, -0.24, -front - 0.15], [Math.PI / 2, 0, 0]),
+    part(cylinder(0.08, 0.09, 0.5, 12), CAR_LOOK.steel, [-0.48, -0.24, -front - 0.15], [Math.PI / 2, 0, 0]),
   ];
-  for (const x of [-0.85, -0.3, 0.3, 0.85]) parts.push(spike([x, -0.12, front + 0.38], [Math.PI / 2, 0, 0], 0.5));
+  for (const x of [-0.82, -0.28, 0.28, 0.82]) parts.push(...spike([x, -0.13, front + 0.46], [Math.PI / 2, 0, 0], 0.52, 0.1));
   for (const side of [1, -1]) {
-    for (const z of [0.9, -0.2, -1.3]) parts.push(spike([side * 1.02, -0.12, z], [0, 0, -side * (Math.PI / 2)], 0.3, 0.07));
+    for (const z of [-0.2, 0.3]) parts.push(...spike([side * (halfWidth + 0.14), -0.1, z], [0, 0, -side * (Math.PI / 2)], 0.3, 0.07));
+    for (const z of [CAR.wheelFrontZ, CAR.wheelRearZ]) {
+      parts.push(part(box(0.16, 0.08, 1.12), CAR_LOOK.trim, [side * (halfWidth + 0.02), PLAYER_BODY.wheelCentreY + PLAYER_BODY.archRadius - 0.02, z]));
+    }
   }
   return parts;
-}
-
-function wheelGeometry(): THREE.BufferGeometry {
-  const r = CAR.wheelRadius;
-  return mergeParts([
-    part(cylinder(r, r, CAR_LOOK.tyreWidth, 10), CAR_LOOK.tyre, [0, 0, 0], [0, 0, Math.PI / 2]),
-    part(cylinder(r * 0.55, r * 0.55, CAR_LOOK.tyreWidth + 0.02, 6), CAR_LOOK.hub, [0, 0, 0], [0, 0, Math.PI / 2]),
-  ]);
 }
 
 const WHEEL_SPOTS: readonly (readonly [number, number])[] = [
@@ -66,13 +88,14 @@ export interface CarView {
 }
 
 export function createCarView(): CarView {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const material = toon({ vertexColors: true });
   const object = new THREE.Group();
-  const body = new THREE.Mesh(mergeParts(bodyParts()), material);
+  const bodyColours = { paint: CAR_LOOK.paint, trim: CAR_LOOK.trim, glass: CAR_LOOK.glass, lamp: CAR_LOOK.lamp, tail: CAR_LOOK.tail, chrome: CAR_LOOK.steel };
+  const body = new THREE.Mesh(mergeParts([...carBodyParts(PLAYER_BODY, bodyColours), ...armourParts()]), material);
   body.castShadow = true;
   body.receiveShadow = true;
   object.add(body);
-  const wheelShape = wheelGeometry();
+  const wheelShape = mergeParts(wheelParts(CAR.wheelRadius, CAR_LOOK.tyreWidth, { tyre: CAR_LOOK.tyre, rim: CAR_LOOK.rim, hub: CAR_LOOK.hub }));
   const wheels = WHEEL_SPOTS.map(([x, z]) => {
     const steer = new THREE.Group();
     steer.position.set(x, CAR.wheelY - CAR.suspensionRest, z);

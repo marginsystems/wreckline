@@ -1,12 +1,14 @@
 # Wreckline
 
-An arcade wrecking game in the browser, on Three.js, Rapier and TypeScript. You drive a spiked car through a blocky town against the clock. Everything you knock over scores points and buys back a little time. Chain wrecks for a multiplier, launch off ramps for air bonuses, and keep going until the clock hits zero.
+An arcade wrecking game in the browser, on Three.js, Rapier and TypeScript. You drive a spiked car through a cel-shaded, comic-book town against the clock. Everything you knock over scores points and buys back a little time. Chain wrecks for a multiplier, launch off ramps for air bonuses, and keep going until the clock hits zero.
 
 Open source under the MIT licence. Everything in this repository is made for the game: the town, the car and the props are built in code, and the textures are drawn on canvases at load.
 
 ![The plaza](docs/plaza.jpg)
 
-![A parked car and a bench in one combo](docs/smash.jpg)
+![Smashing a parked car on the avenue](docs/smash.jpg)
+
+![The park](docs/park.jpg)
 
 ![The start screen](docs/start.jpg)
 
@@ -55,7 +57,7 @@ A gamepad works too: triggers drive and brake, the left stick steers, X is the h
   - `props.ts`: what each prop is made of, weighs and is worth.
   - `car.ts`: the car on Rapier's raycast vehicle, with arcade assists (downforce, speed-sensitive steering, a handbrake that loosens the rear, and righting itself when stuck on its roof).
   - `arena.ts`: the physics world, and which props count as wrecked.
-- `src/` draws it and reads input: `render/` (the low-resolution, pixelated stage), `world/` (town, props, car), `camera/`, `hud/`.
+- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `camera/`, `hud/`.
 
 ```bash
 npm test

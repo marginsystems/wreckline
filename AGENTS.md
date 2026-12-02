@@ -38,13 +38,22 @@ No thick or bright borders, outlines or focus rings, no pill-shaped radii, and s
 
 ## Look
 
-The picture is a late-1990s PC game on purpose: the scene renders at about 360 pixels tall and is scaled up with nearest-neighbour filtering, models are low-poly with flat shading and vertex colours, and textures are small canvases with nearest filtering. Keep new art in that style. The HUD is drawn at full resolution.
+The picture is a cel-shaded comic book: hand-inked outlines, flat bands of light and shade, and painted textures. Keep new art in that style.
+
+- The scene renders at full resolution, with the pixel ratio capped at `RENDER.maxPixelRatio`. Nothing is pixelated.
+- Every lit surface uses `toon()` from `src/render/toon.ts`, so light falls in the steps of `TOON.steps`. Do not add `MeshStandardMaterial` or other smooth-lit materials.
+- Outlines come from the screen-space pass in `src/render/ink-pass.ts`, which finds edges in depth and normals. Do not add inverted-hull outlines or line meshes; give a model real silhouette and creases and the pass inks them.
+- Textures are painted on canvases at load in `src/render/painted-textures.ts`: flat colour, soft blotches, and ink lines drawn with `inkLine`. Paint ink into a texture only for detail the geometry does not have (window frames, signs, cracks).
+- Models carry detail in shape, not in polygon soup: bevelled extruded bodies, real wheel arches, rims and spokes, and 12 to 22 sided cylinders.
+- Shop signs use made-up names. Never a real brand.
 
 ## Rendering budget
 
 - Repeated props are one `InstancedMesh` per kind. Static town pieces are merged into one geometry per material.
 - Only props whose bodies are awake update their instance matrices each frame.
 - The shadow map follows the car and covers `RENDER.shadowReach` metres around it.
+- The ink pass costs one extra scene render with a normal override material, plus one full-screen composite. Keep it to that: no further full-scene passes.
+- Keep a frame at or under about 110 draw calls across all passes, checked with `renderer.info` with `autoReset` off.
 
 ## Content
 
