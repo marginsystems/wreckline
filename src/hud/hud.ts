@@ -50,6 +50,8 @@ export interface Hud {
   setRacers(player: RacerEntry, rivals: readonly RacerEntry[]): void;
   award(award: Award): void;
   popup(nx: number, ny: number, award: Award): void;
+  pickup(text: string, colour: string): void;
+  popupText(nx: number, ny: number, text: string, colour: string): void;
   showStart(): void;
   showResult(result: HudResult): void;
   hidePanels(): void;
@@ -260,6 +262,19 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
     },
     popup(nx, ny, award) {
       popups.spawn(nx, ny, award);
+    },
+    pickup(text, colour) {
+      const line = element('div', 'feed-line feed-pickup');
+      line.style.setProperty('--pickup', colour);
+      line.append(element('span', 'feed-swatch'), element('span', 'feed-name', text));
+      feed.prepend(line);
+      enter(line);
+      window.setTimeout(() => leave(line), HUD.feedSeconds * 1000);
+      const lines = Array.from(feed.children).filter((child): child is HTMLElement => child instanceof HTMLElement && !child.classList.contains('after'));
+      for (const extra of lines.slice(HUD.feedMax)) leave(extra);
+    },
+    popupText(nx, ny, text, colour) {
+      popups.spawnText(nx, ny, text, colour);
     },
     showStart() {
       setShown(over, false);

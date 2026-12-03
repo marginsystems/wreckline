@@ -115,4 +115,10 @@ export function awardPedestrian(round: RoundState): Award | null {
   return award;
 }
 
+export function addTime(round: RoundState, seconds: number): boolean {
+  if (round.phase !== 'running') return false;
+  round.timeLeft += seconds;
+  return true;
+}
+
 export const isLowTime = (round: RoundState): boolean => round.phase === 'running' && round.timeLeft <= ROUND.lowTimeSeconds;

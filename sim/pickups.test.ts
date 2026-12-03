@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPickups, nearestPickup, PICKUP, PICKUP_KINDS, PICKUP_LABELS, stepPickups, type PickupSpot, type Pickups } from './pickups.ts';
+import { createArena, disposeArena, initPhysics } from './arena.ts';
+import { ROSTER, WEAPON_LEVELS } from './roster.ts';
+import { resetPickups, applyPickup, createPickups, describePickup, grabbersOf, nearestPickup, PICKUP_EFFECT, PICKUP, PICKUP_KINDS, PICKUP_LABELS, stepPickups, type PickupSpot, type Pickups } from './pickups.ts';
 import { buildTown, createRandom, insideRect, slabHeightAt, type Rect } from './town.ts';
 
 const town = buildTown();
@@ -104,4 +106,47 @@ test('nearestPickup filters by kind and skips taken spots', () => {
   assert.equal(nearestPickup(pickups, 0, 0, ['repair']), far);
   far.available = false;
   assert.equal(nearestPickup(pickups, 0, 0, ['repair']), null);
+});
+
+test('pickups repair, armour, arm and refuel the car that takes them, within limits', async () => {
+  await initPhysics();
+  const arena = createArena(buildTown(), [ROSTER.brawler, ROSTER.hornet]);
+  const [car, rival] = arena.cars;
+  assert.ok(car && rival);
+  car.racer.health = 10;
+  const repair = applyPickup(car, 'repair');
+  assert.equal(car.racer.health, 10 + car.spec.health * PICKUP_EFFECT.repairShare);
+  assert.equal(describePickup(repair), `Repair +${car.spec.health * PICKUP_EFFECT.repairShare}`);
+  for (let i = 0; i < 5; i++) applyPickup(car, 'repair');
+  assert.equal(car.racer.health, car.spec.health);
+  for (let i = 0; i < 10; i++) applyPickup(car, 'armour');
+  assert.ok(Math.abs(car.racer.armour - (car.spec.armour + PICKUP_EFFECT.armourMaxBonus)) < 1e-9);
+  assert.equal(describePickup(applyPickup(car, 'armour')), 'Armour maxed');
+  const ram = applyPickup(car, 'ram');
+  assert.deepEqual(ram, { kind: 'weapon', zone: 'front', level: car.spec.loadout.front + 1, gained: true });
+  assert.equal(car.racer.loadout.front, car.spec.loadout.front + 1);
+  applyPickup(rival, 'blades');
+  assert.equal(rival.racer.loadout.side, rival.spec.loadout.side + 1);
+  assert.equal(car.racer.loadout.side, car.spec.loadout.side);
+  for (let i = 0; i < 5; i++) applyPickup(car, 'spikes');
+  assert.equal(car.racer.loadout.rear, WEAPON_LEVELS);
+  assert.equal(describePickup(applyPickup(car, 'spikes')), 'Spikes maxed');
+  car.state.boost = 0;
+  assert.equal(describePickup(applyPickup(car, 'nitro')), 'Nitro full');
+  assert.equal(car.state.boost, 1);
+  assert.deepEqual(applyPickup(car, 'time'), { kind: 'time', seconds: PICKUP_EFFECT.timeSeconds });
+  assert.equal(ROSTER.brawler.loadout.front, car.spec.loadout.front);
+  rival.racer.wrecked = true;
+  assert.deepEqual(grabbersOf(arena.cars).map((grabber) => grabber.id), [0]);
+  disposeArena(arena);
+});
+
+test('a new round puts every pickup back', () => {
+  const pickups = createPickups(buildTown(), createRandom(2), []);
+  const first = pickups.spots[0];
+  assert.ok(first);
+  stepPickups(pickups, [{ id: 0, x: first.x, z: first.z }], 1 / 60);
+  assert.equal(first.available, false);
+  resetPickups(pickups);
+  assert.ok(pickups.spots.every((spot) => spot.available && spot.respawn === 0));
 });

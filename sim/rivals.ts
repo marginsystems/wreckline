@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Arena } from './arena.ts';
 import { IDLE_INPUT, type Car, type CarInput } from './car.ts';
 import { clamp, wrapAngle } from './math.ts';
+import { nearestPickup, PICKUP_KINDS, type PickupKind, type Pickups } from './pickups.ts';
 
 export const RIVAL = {
   retargetSeconds: 2.5,
@@ -31,7 +32,11 @@ export const RIVAL = {
   probeClear: 4.5,
   probeMinSpeed: 5,
   avoidSteer: 1,
+  hurtShare: 0.4,
+  pickupReach: 70,
 } as const;
+
+const MENDING: readonly PickupKind[] = ['repair', 'armour'];
 
 export interface Waypoint {
   readonly x: number;
@@ -137,7 +142,16 @@ function avoidance(arena: Arena, self: Car, yaw: number): number {
   return probe(RIVAL.probeSpread) >= probe(-RIVAL.probeSpread) ? RIVAL.avoidSteer : -RIVAL.avoidSteer;
 }
 
-export function thinkRival(brain: Brain, arena: Arena, me: number, dt: number): CarInput {
+function detour(pickups: Pickups | null, self: Car, hunting: boolean): Waypoint | null {
+  if (!pickups) return null;
+  const hurt = self.racer.health / self.spec.health < RIVAL.hurtShare;
+  if (!hurt && hunting) return null;
+  const spot = nearestPickup(pickups, self.state.x, self.state.z, hurt ? MENDING : PICKUP_KINDS);
+  if (!spot || Math.hypot(spot.x - self.state.x, spot.z - self.state.z) > RIVAL.pickupReach) return null;
+  return { x: spot.x, z: spot.z };
+}
+
+export function thinkRival(brain: Brain, arena: Arena, me: number, dt: number, pickups: Pickups | null = null): CarInput {
   const self = arena.cars[me];
   if (!self || self.racer.wrecked) return IDLE_INPUT;
   brain.retarget -= dt;
@@ -146,8 +160,10 @@ export function thinkRival(brain: Brain, arena: Arena, me: number, dt: number): 
     brain.target = pickTarget(arena, me);
     brain.retarget = RIVAL.retargetSeconds;
   }
-  const target = brain.target === null ? null : arena.cars[brain.target];
-  const goal = target ? aimPoint(arena, self, target) : wanderPoint(arena, me);
+  const hunted = brain.target === null ? null : arena.cars[brain.target];
+  const fetch = detour(pickups, self, hunted !== undefined && hunted !== null);
+  const target = fetch ? null : hunted;
+  const goal = fetch ?? (target ? aimPoint(arena, self, target) : wanderPoint(arena, me));
   const here = { x: self.state.x, z: self.state.z };
 
   brain.look -= dt;

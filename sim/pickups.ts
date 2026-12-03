@@ -1,4 +1,6 @@
+import { BOOST_FULL, type Car } from './car.ts';
 import { PROPS, propFootprint } from './props.ts';
+import { WEAPON_LEVELS, type Loadout } from './roster.ts';
 import { insideRect, slabHeightAt, TOWN, type BlockKind, type Random, type Rect, type Town } from './town.ts';
 
 export type PickupKind = 'repair' | 'armour' | 'ram' | 'blades' | 'spikes' | 'nitro' | 'time';
@@ -266,4 +268,64 @@ export function nearestPickup(pickups: Pickups, x: number, z: number, kinds: rea
     nearest = distance;
   }
   return best;
+}
+
+export const PICKUP_EFFECT = {
+  repairShare: 0.4,
+  armourStep: 0.2,
+  armourMaxBonus: 0.6,
+  timeSeconds: 8,
+} as const;
+
+export type PickupEffect =
+  | { readonly kind: 'repair'; readonly healed: number }
+  | { readonly kind: 'armour'; readonly armour: number; readonly gained: number }
+  | { readonly kind: 'weapon'; readonly zone: keyof Loadout; readonly level: number; readonly gained: boolean }
+  | { readonly kind: 'nitro' }
+  | { readonly kind: 'time'; readonly seconds: number };
+
+const WEAPON_ZONES: Readonly<Record<'ram' | 'blades' | 'spikes', keyof Loadout>> = { ram: 'front', blades: 'side', spikes: 'rear' };
+
+export function applyPickup(car: Car, kind: PickupKind): PickupEffect {
+  const racer = car.racer;
+  if (kind === 'repair') {
+    const before = racer.health;
+    racer.health = Math.min(car.spec.health, racer.health + car.spec.health * PICKUP_EFFECT.repairShare);
+    return { kind: 'repair', healed: racer.health - before };
+  }
+  if (kind === 'armour') {
+    const before = racer.armour;
+    racer.armour = Math.min(car.spec.armour + PICKUP_EFFECT.armourMaxBonus, racer.armour + PICKUP_EFFECT.armourStep);
+    return { kind: 'armour', armour: racer.armour, gained: racer.armour - before };
+  }
+  if (kind === 'nitro') {
+    car.state.boost = BOOST_FULL;
+    return { kind: 'nitro' };
+  }
+  if (kind === 'time') return { kind: 'time', seconds: PICKUP_EFFECT.timeSeconds };
+  const zone = WEAPON_ZONES[kind];
+  const before = racer.loadout[zone];
+  racer.loadout[zone] = Math.min(WEAPON_LEVELS, before + 1);
+  return { kind: 'weapon', zone, level: racer.loadout[zone], gained: racer.loadout[zone] > before };
+}
+
+const ZONE_WEAPONS: Readonly<Record<keyof Loadout, string>> = { front: 'Ram', side: 'Blades', rear: 'Spikes' };
+
+export function describePickup(effect: PickupEffect): string {
+  if (effect.kind === 'repair') return `Repair +${Math.round(effect.healed)}`;
+  if (effect.kind === 'armour') return effect.gained > 0 ? `Armour ×${effect.armour.toFixed(1)}` : 'Armour maxed';
+  if (effect.kind === 'weapon') return effect.gained ? `${ZONE_WEAPONS[effect.zone]} level ${effect.level}` : `${ZONE_WEAPONS[effect.zone]} maxed`;
+  if (effect.kind === 'nitro') return 'Nitro full';
+  return `+${effect.seconds}s`;
+}
+
+export function grabbersOf(cars: readonly Car[]): Grabber[] {
+  return cars.flatMap((car, id) => (car.racer.wrecked ? [] : [{ id, x: car.state.x, z: car.state.z }]));
+}
+
+export function resetPickups(pickups: Pickups): void {
+  for (const spot of pickups.spots) {
+    spot.available = true;
+    spot.respawn = 0;
+  }
 }

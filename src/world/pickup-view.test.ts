@@ -8,26 +8,27 @@ const spot = (kind: PickupKind, x: number): PickupSpot => ({ kind, x, y: PICKUP.
 
 const pickups = (): Pickups => ({ spots: PICKUP_KINDS.map((kind, i) => spot(kind, i * 20)) });
 
+function tokens(view: ReturnType<typeof createPickupView>): THREE.BatchedMesh {
+  const mesh = view.object.children.find((child) => child.name === 'pickup-tokens');
+  assert.ok(mesh instanceof THREE.BatchedMesh);
+  return mesh;
+}
+
 function tokenSize(view: ReturnType<typeof createPickupView>, kind: PickupKind): number {
-  const mesh = view.object.children.find((child) => child.name === `pickup-${kind}`);
-  assert.ok(mesh instanceof THREE.InstancedMesh);
   const matrix = new THREE.Matrix4();
-  mesh.getMatrixAt(0, matrix);
+  tokens(view).getMatrixAt(PICKUP_KINDS.indexOf(kind), matrix);
   return new THREE.Vector3().setFromMatrixScale(matrix).x / PICKUP_LOOK.tokenSize;
 }
 
-test('one instanced mesh per kind plus one glow mesh kept out of the ink pass', () => {
+test('every token draws from one batched mesh, plus one glow mesh kept out of the ink pass', () => {
   const view = createPickupView(pickups());
-  const meshes = view.object.children.filter((child) => child instanceof THREE.InstancedMesh);
-  assert.equal(meshes.length, PICKUP_KINDS.length + 1);
+  assert.equal(view.object.children.length, 2);
+  const batch = tokens(view);
+  assert.equal(batch.instanceCount, PICKUP_KINDS.length);
+  assert.ok(batch.geometry.getAttribute('position').count > 100 * PICKUP_KINDS.length, 'every kind has a real shape');
   assert.ok(view.object.children.includes(view.unInked));
   assert.ok(view.unInked instanceof THREE.InstancedMesh);
   assert.equal(view.unInked.count, PICKUP_KINDS.length);
-  for (const kind of PICKUP_KINDS) {
-    const mesh = view.object.children.find((child) => child.name === `pickup-${kind}`);
-    assert.ok(mesh instanceof THREE.InstancedMesh && mesh.count === 1, `${kind} mesh`);
-    assert.ok(mesh.geometry.getAttribute('position').count > 100, `${kind} has a real shape`);
-  }
 });
 
 test('a taken token shrinks away and a respawned one springs back without a one-frame swap', () => {

@@ -268,23 +268,40 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cou
 }
 
 interface TokenState {
-  readonly mesh: THREE.InstancedMesh;
-  readonly slot: number;
+  readonly instance: number;
   readonly phase: number;
   readonly scale: SpringState;
+}
+
+const TOKEN_ATTRIBUTES: readonly string[] = ['position', 'normal', 'color'];
+
+function tokenGeometry(kind: PickupKind): THREE.BufferGeometry {
+  const geometry = mergeParts(SHAPES[kind]());
+  for (const name of Object.keys(geometry.attributes)) if (!TOKEN_ATTRIBUTES.includes(name)) geometry.deleteAttribute(name);
+  return geometry;
+}
+
+function tokenBatch(pickups: Pickups, material: THREE.Material): { readonly mesh: THREE.BatchedMesh; readonly instances: number[] } {
+  const kinds = PICKUP_KINDS.filter((kind) => pickups.spots.some((spot) => spot.kind === kind));
+  const geometries = new Map(kinds.map((kind) => [kind, tokenGeometry(kind)] as const));
+  const vertices = [...geometries.values()].reduce((sum, geometry) => sum + geometry.getAttribute('position').count, 0);
+  const mesh = new THREE.BatchedMesh(Math.max(1, pickups.spots.length), Math.max(1, vertices), 0, material);
+  mesh.name = 'pickup-tokens';
+  mesh.visible = pickups.spots.length > 0;
+  const ids = new Map<PickupKind, number>();
+  for (const [kind, geometry] of geometries) ids.set(kind, mesh.addGeometry(geometry));
+  const instances = pickups.spots.map((spot) => {
+    const id = ids.get(spot.kind);
+    return id === undefined ? -1 : mesh.addInstance(id);
+  });
+  return { mesh, instances };
 }
 
 export function createPickupView(pickups: Pickups): PickupView {
   const object = new THREE.Group();
   const material = toon({ vertexColors: true });
-  const meshes = new Map<PickupKind, THREE.InstancedMesh>();
-  for (const kind of PICKUP_KINDS) {
-    const count = pickups.spots.filter((spot) => spot.kind === kind).length;
-    const mesh = instanced(mergeParts(SHAPES[kind]()), material, count);
-    mesh.name = `pickup-${kind}`;
-    meshes.set(kind, mesh);
-    object.add(mesh);
-  }
+  const batch = tokenBatch(pickups, material);
+  object.add(batch.mesh);
   const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   const glow = instanced(glowDisc(), glowMaterial, pickups.spots.length);
   glow.name = 'pickup-glow';
@@ -292,15 +309,10 @@ export function createPickupView(pickups: Pickups): PickupView {
   object.add(glow);
 
   const colour = new THREE.Color();
-  const used = new Map<PickupKind, number>();
   const tokens: TokenState[] = [];
   pickups.spots.forEach((spot, i) => {
-    const mesh = meshes.get(spot.kind);
-    if (!mesh) return;
-    const slot = used.get(spot.kind) ?? 0;
-    used.set(spot.kind, slot + 1);
     const shown = spot.available ? 1 : 0;
-    tokens.push({ mesh, slot, phase: i * PICKUP_LOOK.phaseSpread, scale: { x: shown, v: 0 } });
+    tokens.push({ instance: batch.instances[i] ?? -1, phase: i * PICKUP_LOOK.phaseSpread, scale: { x: shown, v: 0 } });
     glow.setColorAt(i, colour.set(PICKUP_LOOK.colours[spot.kind].main));
   });
   if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
@@ -327,13 +339,12 @@ export function createPickupView(pickups: Pickups): PickupView {
         const bob = Math.sin(time * PICKUP_LOOK.bobRate + token.phase) * PICKUP_LOOK.bobHeight;
         rotation.setFromAxisAngle(up, time * PICKUP_LOOK.spinRate + token.phase);
         matrix.compose(position.set(spot.x, spot.y + bob + lift, spot.z), rotation, scale.setScalar(size * PICKUP_LOOK.tokenSize));
-        token.mesh.setMatrixAt(token.slot, matrix);
+        if (token.instance >= 0) batch.mesh.setMatrixAt(token.instance, matrix);
         const pulse = 1 + Math.sin(time * PICKUP_LOOK.glowPulseRate + token.phase) * PICKUP_LOOK.glowPulse;
         const radius = size * PICKUP_LOOK.glowRadius * pulse;
         matrix.compose(position.set(spot.x, spot.y - PICKUP.hover + PICKUP_LOOK.glowLift, spot.z), flat, scale.set(radius, 1, radius));
         glow.setMatrixAt(i, matrix);
       });
-      for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
       glow.instanceMatrix.needsUpdate = true;
     },
   };

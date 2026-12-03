@@ -76,3 +76,33 @@ test('blocked rivals route along the road grid', () => {
   assert.deepEqual(route.at(-1), { x: 68, z: 66 });
   disposeArena(arena);
 });
+
+test('a badly hurt rival breaks off the hunt to fetch a repair, a healthy one keeps hunting', () => {
+  const arena = createArena(open(), [ROSTER.brawler, ROSTER.hornet]);
+  const [player, hornet] = arena.cars;
+  if (!player || !hornet) throw new Error('two cars expected');
+  placeCar(player, -30, 0, 0);
+  placeCar(hornet, 0, 0, 0);
+  stepArena(arena, IDLE_INPUT);
+  const pickups = { spots: [{ kind: 'repair' as const, x: 30, y: 1.3, z: 0, available: true, respawn: 0 }] };
+  const healthy = thinkRival(createBrain(), arena, 1, 1 / 60, pickups);
+  assert.ok(healthy.steer < 0, `healthy steer ${healthy.steer}`);
+  hornet.racer.health = hornet.spec.health * 0.2;
+  const hurt = thinkRival(createBrain(), arena, 1, 1 / 60, pickups);
+  assert.ok(hurt.steer > 0, `hurt steer ${hurt.steer}`);
+  disposeArena(arena);
+});
+
+test('a rival with nobody left to hunt goes for the nearest pickup of any kind', () => {
+  const arena = createArena(open(), [ROSTER.brawler, ROSTER.hornet]);
+  const [player, hornet] = arena.cars;
+  if (!player || !hornet) throw new Error('two cars expected');
+  placeCar(player, -30, 0, 0);
+  placeCar(hornet, 0, 0, 0);
+  stepArena(arena, IDLE_INPUT);
+  player.racer.wrecked = true;
+  const pickups = { spots: [{ kind: 'nitro' as const, x: 30, y: 1.3, z: 0, available: true, respawn: 0 }] };
+  const input = thinkRival(createBrain(), arena, 1, 1 / 60, pickups);
+  assert.ok(input.steer > 0, `steer ${input.steer}`);
+  disposeArena(arena);
+});

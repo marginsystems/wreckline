@@ -1,6 +1,7 @@
 import './styles/hud.css';
 import { ARENA, createArena, disposeArena, initPhysics, startAreas, starterSpot, stepArena, type Arena, type CarHit } from '../sim/arena.ts';
 import { createCrowd, stepCrowd, strikersOf, type PedestrianHit } from '../sim/pedestrians.ts';
+import { applyPickup, createPickups, describePickup, grabbersOf, resetPickups, stepPickups, type PickupGrab } from '../sim/pickups.ts';
 import { IDLE_INPUT, rightCar, type CarInput } from '../sim/car.ts';
 import { ROSTER, RIVAL_KINDS } from '../sim/roster.ts';
 import { createBrain, thinkRival } from '../sim/rivals.ts';
@@ -8,7 +9,7 @@ import { smoothstep } from '../sim/math.ts';
 import { boomHit } from '../sim/camera-boom.ts';
 import { hitStopFor } from '../sim/feel.ts';
 import { Vector3 } from 'three';
-import { awardDamage, awardPedestrian, awardWreck, createRound, judgeRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
+import { addTime, awardDamage, awardPedestrian, awardWreck, createRound, judgeRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
 import { createAudio } from './audio/audio.ts';
 import { MIX, SMASH_SOUNDS, comboRate, impactVoice, landVoice, roundCues, smashVoice } from './audio/mix.ts';
 import { buildTown, slabHeightAt } from '../sim/town.ts';
@@ -22,6 +23,7 @@ import { createFxView } from './effects/fx-view.ts';
 import { createFlaggerView } from './world/flagger-view.ts';
 import { createFleetView } from './world/fleet-view.ts';
 import { createPedestrianView } from './world/pedestrian-view.ts';
+import { createPickupView, PICKUP_LOOK } from './world/pickup-view.ts';
 import { createPropView } from './world/prop-view.ts';
 import { createTownView } from './world/town-view.ts';
 
@@ -52,6 +54,15 @@ const BUMP = {
   shake: 0.12,
 } as const;
 
+const PICKUP_CUE = {
+  gain: 0.7,
+  rate: 1.2,
+} as const;
+
+const hexOf = (colour: number): string => `#${colour.toString(16).padStart(6, '0')}`;
+
+type Popup = { readonly type: 'award'; readonly award: Award } | { readonly type: 'text'; readonly text: string; readonly colour: string };
+
 const LINEUP = [ROSTER.brawler, ...RIVAL_KINDS.map((kind) => ROSTER[kind])];
 
 const PROJECTED = new Vector3();
@@ -78,6 +89,10 @@ async function boot(): Promise<void> {
   const starter = starterSpot(town.spawn);
   flagger.place(starter.x, starter.z, starter.yaw);
   stage.scene.add(flagger.object);
+  const pickups = createPickups(town, Math.random, startAreas(town.spawn, LINEUP.length));
+  const pickupView = createPickupView(pickups);
+  stage.scene.add(pickupView.object);
+  stage.hideFromInk(pickupView.unInked);
   const fx = createFx();
   const fxView = createFxView();
   stage.scene.add(fxView.object);
@@ -100,6 +115,7 @@ async function boot(): Promise<void> {
       arena = createArena(town, LINEUP);
       brains = arena.cars.map(() => createBrain());
       props.bind(arena.props);
+      resetPickups(pickups);
       clearFx(fx);
     }
     arena.cars.forEach((car, i) => fleet.setLoadout(i, car.racer.loadout));
@@ -120,18 +136,20 @@ async function boot(): Promise<void> {
   hud.showStart();
   hud.setMuted(audio.muted);
 
-  const popups: { award: Award; x: number; y: number; z: number }[] = [];
+  const popups: { popup: Popup; x: number; y: number; z: number }[] = [];
 
-  function popupAt(award: Award, x: number, y: number, z: number): void {
+  function popupAt(popup: Popup, x: number, y: number, z: number): void {
     PROJECTED.set(x, y, z).project(stage.camera);
     if (!(Math.abs(PROJECTED.x) <= 1 && Math.abs(PROJECTED.y) <= 1 && Math.abs(PROJECTED.z) <= 1)) return;
-    hud.popup((PROJECTED.x + 1) / 2, (1 - PROJECTED.y) / 2, award);
+    const nx = (PROJECTED.x + 1) / 2, ny = (1 - PROJECTED.y) / 2;
+    if (popup.type === 'award') hud.popup(nx, ny, popup.award);
+    else hud.popupText(nx, ny, popup.text, popup.colour);
   }
 
   function grant(award: Award | null, previousMultiplier: number, at: { x: number; y: number; z: number }): void {
     if (!award) return;
     hud.award(award);
-    popups.push({ award, x: at.x, y: at.y + POPUP.liftMetres, z: at.z });
+    popups.push({ popup: { type: 'award', award }, x: at.x, y: at.y + POPUP.liftMetres, z: at.z });
     hitStop = Math.max(hitStop, hitStopFor(award.points));
     if (award.source.type === 'wreck') audio.play('bonus', PLAIN, 'hud');
     else if (award.multiplier > previousMultiplier) audio.play('combo', { gain: 1, rate: comboRate(award.multiplier) }, 'hud');
@@ -157,6 +175,20 @@ async function boot(): Promise<void> {
     audio.play('land', { gain: BUMP.quietGain + (BUMP.loudGain - BUMP.quietGain) * loud, rate: BUMP.rate }, 'effects');
     chase.shake(BUMP.shake * loud);
     grant(awardPedestrian(round), multiplierFor(round.combo), hit);
+  }
+
+  function take(grab: PickupGrab): void {
+    const car = arena.cars[grab.grabber];
+    if (!car) return;
+    const effect = applyPickup(car, grab.kind);
+    if (effect.kind === 'weapon') fleet.setLoadout(grab.grabber, car.racer.loadout);
+    if (grab.grabber !== 0) return;
+    if (effect.kind === 'time') addTime(round, effect.seconds);
+    const text = describePickup(effect);
+    const colour = hexOf(PICKUP_LOOK.colours[grab.kind].main);
+    hud.pickup(text, colour);
+    popups.push({ popup: { type: 'text', text, colour }, x: grab.x, y: grab.y + POPUP.liftMetres, z: grab.z });
+    audio.play('bonus', { gain: PICKUP_CUE.gain, rate: PICKUP_CUE.rate }, 'hud');
   }
 
   function finish(): void {
@@ -186,13 +218,14 @@ async function boot(): Promise<void> {
       pending -= ARENA.timestep;
       const racing = round.phase === 'running';
       const input = racing ? sampled : IDLE_INPUT;
-      const inputs: CarInput[] = arena.cars.map((_, i) => (i === 0 ? input : racing ? thinkRival(brains[i] ?? createBrain(), arena, i, ARENA.timestep) : IDLE_INPUT));
+      const inputs: CarInput[] = arena.cars.map((_, i) => (i === 0 ? input : racing ? thinkRival(brains[i] ?? createBrain(), arena, i, ARENA.timestep, pickups) : IDLE_INPUT));
       const before = round.phase;
       const snapshot = { phase: round.phase, countdown: round.countdown, timeLeft: round.timeLeft };
       const speedBefore = arena.car.state.speed;
       const events = stepArena(arena, inputs);
       stepRound(round, ARENA.timestep);
       for (const hit of events.carHits) clash(hit);
+      if (racing) for (const grab of stepPickups(pickups, grabbersOf(arena.cars), ARENA.timestep)) take(grab);
       for (const hit of stepCrowd(crowd, town, strikersOf(arena.cars), ARENA.timestep, Math.random)) bump(hit);
       judgeRound(round, { playerWrecked: arena.car.racer.wrecked, rivalsLeft: arena.cars.slice(1).filter((car) => !car.racer.wrecked).length });
       for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');
@@ -216,12 +249,13 @@ async function boot(): Promise<void> {
     fleet.update(arena.cars.map((car) => car.state));
     arena.cars.forEach((car, i) => fleet.setCondition(i, car.racer.health / car.spec.health, car.racer.wrecked));
     people.update(crowd, dt);
+    pickupView.update(pickups, dt);
     for (const puff of people.puffs()) emitDust(fx, puff, Math.random);
     flagger.update(round.phase, round.countdown, round.elapsed, dt);
     fxView.update(fx, stage.camera);
     chase.update(stage.camera, arena.car.state, dt, (from, to) => boomHit(arena, from, to, CHASE.blockerMass));
     stage.camera.updateMatrixWorld();
-    for (const popup of popups.splice(0)) popupAt(popup.award, popup.x, popup.y, popup.z);
+    for (const popup of popups.splice(0)) popupAt(popup.popup, popup.x, popup.y, popup.z);
     stage.follow(arena.car.state.x, arena.car.state.z);
     stage.render();
     hud.update(round, arena.car.state, reading(0), arena.cars.slice(1).map((_, i) => reading(i + 1)), dt);
@@ -229,7 +263,7 @@ async function boot(): Promise<void> {
   }
   requestAnimationFrame(frame);
 
-  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, fx, crowd, get arena() { return arena; } } });
+  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, fx, crowd, pickups, get arena() { return arena; } } });
 }
 
 void boot();
