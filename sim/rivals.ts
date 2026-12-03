@@ -38,6 +38,8 @@ export const RIVAL = {
 
 const MENDING: readonly PickupKind[] = ['repair', 'armour'];
 
+export const RIVAL_PICKUPS: readonly PickupKind[] = PICKUP_KINDS.filter((kind) => kind !== 'time');
+
 export interface Waypoint {
   readonly x: number;
   readonly z: number;
@@ -146,7 +148,7 @@ function detour(pickups: Pickups | null, self: Car, hunting: boolean): Waypoint 
   if (!pickups) return null;
   const hurt = self.racer.health / self.spec.health < RIVAL.hurtShare;
   if (!hurt && hunting) return null;
-  const spot = nearestPickup(pickups, self.state.x, self.state.z, hunting ? MENDING : PICKUP_KINDS);
+  const spot = nearestPickup(pickups, self.state.x, self.state.z, hunting ? MENDING : RIVAL_PICKUPS);
   if (!spot || Math.hypot(spot.x - self.state.x, spot.z - self.state.z) > RIVAL.pickupReach) return null;
   return { x: spot.x, z: spot.z };
 }
