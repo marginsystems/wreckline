@@ -79,3 +79,13 @@ test('wheel spots follow the physics wheel order', () => {
   assert.deepEqual(wheelSpot(frame, 2), { x: frame.wheelX, z: frame.wheelRearZ, steers: false });
   assert.deepEqual(wheelSpot(frame, 3), { x: -frame.wheelX, z: frame.wheelRearZ, steers: false });
 });
+
+test('each frame roof sits at or just above the top of the drawn body', () => {
+  for (const kind of FLEET_KINDS) {
+    const spec = ROSTER[kind];
+    const geometry = fleetBodyGeometry(kind, spec.paint, spec.loadout);
+    geometry.computeBoundingBox();
+    const top = geometry.boundingBox?.max.y ?? Number.NaN;
+    assert.ok(spec.frame.roof >= top && spec.frame.roof - top < 0.1, `${kind} roof ${spec.frame.roof} against model top ${top.toFixed(2)}`);
+  }
+});

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CAR, type CarState } from '../../sim/car.ts';
-import { boomPoint, placeBoom, stepBoom, type Boom, type Point } from '../../sim/camera-boom.ts';
+import { boomPoint, placeBoom, RESTING_LIFT, stepBoom, stepLift, type Boom, type Lift, type Point } from '../../sim/camera-boom.ts';
 import { clamp, damp, dampAngle, smoothstep, wrapAngle } from '../../sim/math.ts';
 
 export const CHASE = {
@@ -29,9 +29,18 @@ export const CHASE = {
   easeOutRate: 2.6,
   trackWindow: 0.6,
   blockerMass: 150,
+  overCarLift: 3,
+  liftRate: 6,
+  dropRate: 2.5,
+  liftHold: 0.6,
+  sightHeight: 0.3,
 } as const;
 
 export type BoomProbe = (from: Point, to: Point) => number | null;
+
+export type CarProbe = (from: Point, to: Point) => boolean;
+
+const NO_CARS: CarProbe = () => false;
 
 export type CameraMode = 'orbit' | 'chase';
 
@@ -45,6 +54,7 @@ export class ChaseCamera {
   private readonly target = new THREE.Vector3();
   private placed = false;
   private boom: Boom = { reach: Number.POSITIVE_INFINITY, inFront: true };
+  private lift: Lift = RESTING_LIFT;
   mode: CameraMode = 'orbit';
 
   shake(amount: number): void {
@@ -61,7 +71,7 @@ export class ChaseCamera {
     this.yaw = headingOf(car);
   }
 
-  update(camera: THREE.PerspectiveCamera, car: CarState, dt: number, probe: BoomProbe): void {
+  update(camera: THREE.PerspectiveCamera, car: CarState, dt: number, probe: BoomProbe, cars: CarProbe = NO_CARS): void {
     this.seconds += dt;
     const placed = this.placed;
     const heading = headingOf(car);
@@ -87,8 +97,11 @@ export class ChaseCamera {
     this.trauma = Math.max(0, this.trauma - CHASE.shakeDecay * dt);
     const shake = this.trauma * this.trauma * CHASE.shakeMetres;
     const t = this.seconds;
-    const shaken = { x: this.position.x + Math.sin(t * 61) * shake, y: this.position.y + Math.sin(t * 47 + 1.3) * shake, z: this.position.z + Math.sin(t * 53 + 2.1) * shake };
+    const shaken: { x: number; y: number; z: number } = { x: this.position.x + Math.sin(t * 61) * shake, y: this.position.y + Math.sin(t * 47 + 1.3) * shake, z: this.position.z + Math.sin(t * 53 + 2.1) * shake };
     const pivot = { x: car.x, y: car.y + CHASE.pivotHeight, z: car.z };
+    const blocked = this.mode === 'chase' && cars({ x: car.x, y: car.y + CHASE.sightHeight, z: car.z }, shaken);
+    this.lift = placed ? stepLift(this.lift, blocked, CHASE, dt) : RESTING_LIFT;
+    shaken.y += this.lift.height;
     const length = Math.hypot(shaken.x - pivot.x, shaken.y - pivot.y, shaken.z - pivot.z);
     const hit = probe(pivot, shaken);
     this.boom = placed ? stepBoom(this.boom, length, hit, CHASE, dt) : placeBoom(length, hit, CHASE);

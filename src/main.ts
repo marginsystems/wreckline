@@ -6,7 +6,7 @@ import { IDLE_INPUT, rightCar, type CarInput } from '../sim/car.ts';
 import { ROSTER, RIVAL_KINDS } from '../sim/roster.ts';
 import { createBrain, thinkRival } from '../sim/rivals.ts';
 import { smoothstep } from '../sim/math.ts';
-import { boomHit } from '../sim/camera-boom.ts';
+import { boomHit, carInBoom } from '../sim/camera-boom.ts';
 import { hitStopFor } from '../sim/feel.ts';
 import { Vector3 } from 'three';
 import { addTime, awardDamage, awardPedestrian, awardWreck, createRound, judgeRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
@@ -253,7 +253,7 @@ async function boot(): Promise<void> {
     for (const puff of people.puffs()) emitDust(fx, puff, Math.random);
     flagger.update(round.phase, round.countdown, round.elapsed, dt);
     fxView.update(fx, stage.camera);
-    chase.update(stage.camera, arena.car.state, dt, (from, to) => boomHit(arena, from, to, CHASE.blockerMass));
+    chase.update(stage.camera, arena.car.state, dt, (from, to) => boomHit(arena, from, to, CHASE.blockerMass), (from, to) => carInBoom(arena, from, to));
     stage.camera.updateMatrixWorld();
     for (const popup of popups.splice(0)) popupAt(popup.popup, popup.x, popup.y, popup.z);
     stage.follow(arena.car.state.x, arena.car.state.z);
