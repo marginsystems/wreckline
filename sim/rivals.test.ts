@@ -77,6 +77,20 @@ test('blocked rivals route along the road grid', () => {
   disposeArena(arena);
 });
 
+test('the last leg of a route only goes straight to the target from a corner that can see it', () => {
+  const centres = [-70, 0, 70];
+  const target = { x: 60, z: 50 };
+  const hiddenFromNearest = (from: { x: number; z: number }): boolean => !(from.x === 70 && from.z === 70);
+  const route = roadRoute(centres, { x: 0, z: 0 }, target, (from) => hiddenFromNearest(from));
+  const last = route[route.length - 1];
+  const corner = route[route.length - 2];
+  assert.deepEqual(last, target);
+  assert.ok(corner && !(corner.x === 70 && corner.z === 70), `came round via ${JSON.stringify(corner)}`);
+  const blind = roadRoute(centres, { x: 0, z: 0 }, target, () => false);
+  assert.ok(!blind.some((point) => point.x === target.x && point.z === target.z), 'no straight leg into a hidden target');
+  assert.deepEqual(blind[blind.length - 1], { x: 70, z: 70 });
+});
+
 test('a badly hurt rival breaks off the hunt to fetch a repair, a healthy one keeps hunting', () => {
   const arena = createArena(open(), [ROSTER.brawler, ROSTER.hornet]);
   const [player, hornet] = arena.cars;

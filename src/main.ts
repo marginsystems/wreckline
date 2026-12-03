@@ -171,10 +171,11 @@ async function boot(): Promise<void> {
   function bump(hit: PedestrianHit): void {
     const loud = smoothstep(BUMP.quietSpeed, BUMP.loudSpeed, hit.speed);
     emitBump(fx, hit, Math.random);
-    if (hit.striker !== 0) return;
+    if (hit.striker !== 0 || arena.car.racer.wrecked) return;
     audio.play('land', { gain: BUMP.quietGain + (BUMP.loudGain - BUMP.quietGain) * loud, rate: BUMP.rate }, 'effects');
     chase.shake(BUMP.shake * loud);
-    grant(awardPedestrian(round), multiplierFor(round.combo), hit);
+    const before = multiplierFor(round.combo);
+    grant(awardPedestrian(round), before, hit);
   }
 
   function take(grab: PickupGrab): void {
@@ -231,7 +232,7 @@ async function boot(): Promise<void> {
       for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');
       for (const kind of events.smashed) audio.play(SMASH_SOUNDS[kind], smashVoice(speedBefore, Math.random()), 'effects');
       for (const hit of events.hits) emitSmash(fx, hit.kind, hit, hit, Math.random);
-      trackSkids(fx, rearWheels(arena.car.state), skidStrength(arena.car.state, input), floorAt);
+      trackSkids(fx, rearWheels(arena.car.state, arena.car.spec.frame), skidStrength(arena.car.state, input), floorAt);
       stepFx(fx, ARENA.timestep, floorAt);
       const landing = landVoice(events.landedAir);
       if (landing) audio.play('land', landing, 'effects');
