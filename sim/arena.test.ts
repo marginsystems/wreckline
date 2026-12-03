@@ -24,7 +24,7 @@ function drive(arena: Arena, seconds: number, input: CarInput): { smashed: PropK
   return { smashed, hits, air };
 }
 
-const FLOOR_IT: CarInput = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+const FLOOR_IT: CarInput = { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false };
 
 test('the car settles on its wheels and stays put', () => {
   const arena = createArena(strip());
