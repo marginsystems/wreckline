@@ -1,6 +1,7 @@
 import './styles/hud.css';
 import { ARENA, createArena, disposeArena, initPhysics, stepArena, type Arena } from '../sim/arena.ts';
 import { IDLE_INPUT, rightCar } from '../sim/car.ts';
+import { boomHit } from '../sim/camera-boom.ts';
 import { hitStopFor } from '../sim/feel.ts';
 import { Vector3 } from 'three';
 import { awardAir, awardSmash, createRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
@@ -153,7 +154,7 @@ async function boot(): Promise<void> {
     audio.drive(arena.car.state, round.phase === 'running' ? sampled : IDLE_INPUT);
     carView.update(arena.car.state);
     fxView.update(fx, stage.camera);
-    chase.update(stage.camera, arena.car.state, dt);
+    chase.update(stage.camera, arena.car.state, dt, (from, to) => boomHit(arena, from, to, CHASE.blockerMass));
     stage.camera.updateMatrixWorld();
     for (const popup of popups.splice(0)) popupAt(popup.award, popup.x, popup.y, popup.z);
     stage.follow(arena.car.state.x, arena.car.state.z);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAR, type CarState } from '../../sim/car.ts';
+import { boomPoint, placeBoom, stepBoom, type Boom, type Point } from '../../sim/camera-boom.ts';
 import { clamp, damp, dampAngle, smoothstep, wrapAngle } from '../../sim/math.ts';
 
 export const CHASE = {
@@ -21,7 +22,16 @@ export const CHASE = {
   orbitRadius: 9,
   orbitHeight: 3.2,
   orbitTurnsPerSecond: 0.04,
+  pivotHeight: 1.2,
+  margin: 0.45,
+  minReach: 1.2,
+  pullInRate: 26,
+  easeOutRate: 2.6,
+  trackWindow: 0.6,
+  blockerMass: 150,
 } as const;
+
+export type BoomProbe = (from: Point, to: Point) => number | null;
 
 export type CameraMode = 'orbit' | 'chase';
 
@@ -34,6 +44,7 @@ export class ChaseCamera {
   private readonly position = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
   private placed = false;
+  private boom: Boom = { reach: Number.POSITIVE_INFINITY, inFront: true };
   mode: CameraMode = 'orbit';
 
   shake(amount: number): void {
@@ -50,8 +61,9 @@ export class ChaseCamera {
     this.yaw = headingOf(car);
   }
 
-  update(camera: THREE.PerspectiveCamera, car: CarState, dt: number): void {
+  update(camera: THREE.PerspectiveCamera, car: CarState, dt: number, probe: BoomProbe): void {
     this.seconds += dt;
+    const placed = this.placed;
     const heading = headingOf(car);
     const pace = smoothstep(0, CAR.topSpeed, Math.abs(car.forwardSpeed));
     let fov: number = CHASE.fov;
@@ -75,7 +87,13 @@ export class ChaseCamera {
     this.trauma = Math.max(0, this.trauma - CHASE.shakeDecay * dt);
     const shake = this.trauma * this.trauma * CHASE.shakeMetres;
     const t = this.seconds;
-    camera.position.set(this.position.x + Math.sin(t * 61) * shake, this.position.y + Math.sin(t * 47 + 1.3) * shake, this.position.z + Math.sin(t * 53 + 2.1) * shake);
+    const shaken = { x: this.position.x + Math.sin(t * 61) * shake, y: this.position.y + Math.sin(t * 47 + 1.3) * shake, z: this.position.z + Math.sin(t * 53 + 2.1) * shake };
+    const pivot = { x: car.x, y: car.y + CHASE.pivotHeight, z: car.z };
+    const length = Math.hypot(shaken.x - pivot.x, shaken.y - pivot.y, shaken.z - pivot.z);
+    const hit = probe(pivot, shaken);
+    this.boom = placed ? stepBoom(this.boom, length, hit, CHASE, dt) : placeBoom(length, hit, CHASE);
+    const held = boomPoint(pivot, shaken, this.boom.reach);
+    camera.position.set(held.x, held.y, held.z);
     camera.lookAt(this.target);
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = damp(camera.fov, fov, 4, dt);
