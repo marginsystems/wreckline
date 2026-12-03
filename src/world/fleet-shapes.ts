@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ROSTER, RIVAL_KINDS, WEAPON_LEVELS, type CarFrame, type CarKind, type Loadout } from '../../sim/roster.ts';
-import { CAR_LOOK, PLAYER_BODY } from './car-view.ts';
+import { CAR_LOOK, PLAYER_BODY } from './player-look.ts';
 import { carBodyParts, wheelParts, type BodyColours, type BodyStyle } from './car-shape.ts';
 import { box, cylinder, mergeParts, part, type Part } from './parts.ts';
 
