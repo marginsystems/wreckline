@@ -1,5 +1,6 @@
 import { CAR, type CarInput, type CarState } from '../../sim/car.ts';
 import type { PropKind } from '../../sim/props.ts';
+import { ROSTER, type CarFrame } from '../../sim/roster.ts';
 import { smoothstep } from '../../sim/math.ts';
 
 export const FX = {
@@ -255,7 +256,7 @@ export function skidStrength(car: Pick<CarState, 'speed' | 'forwardSpeed' | 'gro
   return Math.max(slip, handbrake);
 }
 
-export function rearWheels(car: Pick<CarState, 'x' | 'y' | 'z' | 'qx' | 'qy' | 'qz' | 'qw'>): [Point, Point] {
+export function rearWheels(car: Pick<CarState, 'x' | 'y' | 'z' | 'qx' | 'qy' | 'qz' | 'qw'>, frame: Pick<CarFrame, 'wheelX' | 'wheelRearZ' | 'wheelRadius'> = ROSTER.brawler.frame): [Point, Point] {
   const { qx, qy, qz, qw } = car;
   const rotate = (lx: number, ly: number, lz: number): Point => {
     const ix = qw * lx + qy * lz - qz * ly;
@@ -268,8 +269,8 @@ export function rearWheels(car: Pick<CarState, 'x' | 'y' | 'z' | 'qx' | 'qy' | '
       z: car.z + iz * qw + iw * -qz + ix * -qy - iy * -qx,
     };
   };
-  const down = CAR.wheelY - CAR.suspensionRest - CAR.wheelRadius;
-  return [rotate(CAR.wheelX, down, CAR.wheelRearZ), rotate(-CAR.wheelX, down, CAR.wheelRearZ)];
+  const down = CAR.wheelY - CAR.suspensionRest - frame.wheelRadius;
+  return [rotate(frame.wheelX, down, frame.wheelRearZ), rotate(-frame.wheelX, down, frame.wheelRearZ)];
 }
 
 export function trackSkids(fx: FxState, wheels: readonly [Point, Point], strength: number, floorAt: (x: number, z: number) => number): void {

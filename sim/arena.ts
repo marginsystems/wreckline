@@ -238,10 +238,11 @@ function wound(arena: Arena, attackerIndex: number, victimIndex: number, contact
     victimArmour: victim.racer.armour,
   });
   if (damage <= 0) return;
-  victim.racer.health = Math.max(0, victim.racer.health - damage);
+  const applied = Math.min(damage, victim.racer.health);
+  victim.racer.health -= applied;
   const wrecked = victim.racer.health === 0;
   if (wrecked) victim.racer.wrecked = true;
-  hits.push({ attacker: attackerIndex, victim: victimIndex, damage, zone, wrecked, x: contact.wx, y: contact.wy, z: contact.wz });
+  hits.push({ attacker: attackerIndex, victim: victimIndex, damage: applied, zone, wrecked, x: contact.wx, y: contact.wy, z: contact.wz });
 }
 
 function collideCars(arena: Arena, before: readonly { vx: number; vz: number }[], hits: CarHit[]): void {

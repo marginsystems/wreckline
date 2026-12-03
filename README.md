@@ -59,6 +59,8 @@ Every smash pops a comic starburst, throws debris in the prop's colours and kick
 
 The engine rises in pitch with speed, the tyres squeal when the car slides, and every kind of prop breaks with its own sound. The countdown, combos, bonuses and the final seconds have their own cues. Press M to mute; the game remembers it.
 
+The game levels the sound itself: every one-shot sample is scaled to the same loudness when it loads, and all buses pass through a compressor and a limiter before the master volume, so stacked smashes cannot spike. The levels live in `MIX` in `src/audio/mix.ts`.
+
 The sound effects were generated for Wreckline with the ElevenLabs sound effects API and are listed in [ASSETS.md](ASSETS.md). Their prompts live in `src/audio/sound-specs.ts`. To make a missing sound, or to replace one, you need ffmpeg and an ElevenLabs key:
 
 ```bash
