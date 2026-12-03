@@ -45,10 +45,11 @@ A gamepad works too: triggers drive and brake, the left stick steers, X is the h
 
 ## How a round works
 
-- You and five rivals start on a grid. The clock starts at 75 seconds after a 3, 2, 1 countdown.
+- You and five rivals start on a grid. A flag starter at the side of the road raises the chequered flag through the 3, 2, 1 countdown and sweeps it on go. The clock starts at 75 seconds.
 - Each rival drives a different made-up car: the light Hornet, the armoured Brick van, the Bruiser pickup with a big front ram, the Stinger coupe with side blades, and the long Sledge. They pick a target (often you, sometimes each other), lead it, route around blocks along the roads, back out when stuck, and use the handbrake and nitro.
 - When two race cars touch, each damages the other. Damage grows with how hard the hit is and with who drove into whom, is multiplied by the weapon on the part of the attacker that made contact (front ram, side blades or rear spikes), and is divided by the victim's armour. A car at zero health is wrecked and stays where it stopped.
-- Only race damage scores: points for every point of damage you deal, a big bonus for each car you wreck, and time added for both. Props and parked cars still smash and fly, but they score nothing.
+- Pedestrians walk the footpaths, cross at corners and run from cars heading their way. Knocking one over scores points and adds time; rivals knock them over too, but only your hits count.
+- Only race damage and pedestrians score: points for every point of damage you deal, a big bonus for each car you wreck, points for each pedestrian you bowl over, and time added for all three. Props and parked cars still smash and fly, but they score nothing.
 - Hits within 3 seconds of each other build a combo, up to ×8. The combo multiplies points, not time.
 - Wreck every rival to win. The round is lost when your car is wrecked or the clock runs out. Your best score is kept in the browser.
 
@@ -73,11 +74,12 @@ Without a name it generates every missing file. `--force` replaces files that ex
   - `roster.ts`: the six cars (size, mass, speed, grip, health, armour, weapons).
   - `damage.ts`: the contact damage rule (zones, weapons, armour, who hit whom).
   - `rivals.ts`: the rival drivers.
+  - `pedestrians.ts`: the crowd: walking the footpaths, crossing, fleeing cars, getting knocked over and coming back.
   - `town.ts`: the town layout, built from a seed (blocks of buildings, two parks, two car parks, a plaza with ramps, props along every sidewalk).
   - `props.ts`: what each prop is made of and weighs.
   - `car.ts`: the handling, ported from Rainline's drift model (grip that breaks into a slide, power slides, handbrake turns, brake flicks, and a nitro bar that fills while you drift). Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
   - `arena.ts`: the physics world, the start grid, car-to-car contact damage, and which props count as knocked over.
-- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
+- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons, the crowd and the flag starter), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
 - `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
 
 ```bash
@@ -93,7 +95,7 @@ npm run typecheck
 1. **Drive and clock**: one town, one car, props to smash, the timer. Done.
 2. **Car-on-car combat**: damage by impact and weapon zone, car health, wrecking. Done.
 3. **Rival cars**: five AI opponents that hunt and ram. Done.
-4. **Pedestrians**: crowds on the sidewalks that scatter, and score when hit.
+4. **Pedestrians**: crowds on the sidewalks that scatter, and score when hit. Done.
 5. **Car select**: fast and fragile, balanced, slow and heavy; upgrades between rounds.
 6. **Power-ups**: barrels with an electric shock pulse, nitro, mines, extra time and more.
 7. **More arenas**: an industrial yard and a stadium bowl.
