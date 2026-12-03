@@ -5,6 +5,7 @@
   --gold: #ffcf5a;
   --glass: rgba(24, 16, 12, 0.52);
   --shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  --outline: #1d1916;
   --display: Impact, Haettenschweiler, 'Arial Narrow Bold', 'Franklin Gothic Bold', sans-serif;
   --body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -154,6 +155,55 @@ body {
   height: 100%;
   background: var(--gold);
   transform-origin: 0 50%;
+  transition: background-color var(--spring-snappy-ms) var(--spring-snappy);
+}
+
+.combo-bar.urgent .combo-fill {
+  background: var(--hot);
+}
+
+.combo-value {
+  transform-origin: 0 60%;
+}
+
+.popups {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.popup {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  translate: -50% -50%;
+  font-family: var(--display);
+  color: var(--ink);
+  white-space: nowrap;
+  -webkit-text-stroke: calc(5px * var(--pop-scale, 1)) var(--outline);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  transition: opacity var(--spring-smooth-ms) var(--spring-smooth), transform var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+
+.popup.before {
+  opacity: 0;
+  transform: translateY(14px) scale(0.5) rotate(-6deg);
+}
+
+.popup.after {
+  opacity: 0;
+  transform: translateY(-64px) scale(0.92) rotate(-3deg);
+}
+
+.popup-points {
+  font-size: calc(30px * var(--pop-scale, 1));
+}
+
+.popup-multiplier {
+  font-size: calc(20px * var(--pop-scale, 1));
+  color: var(--gold);
 }
 
 .feed {
@@ -370,7 +420,10 @@ body {
 }
 
 .over-note {
+  display: grid;
+  min-height: 1.4em;
   margin-top: 4px;
+  transition: color var(--spring-smooth-ms) var(--spring-smooth);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;

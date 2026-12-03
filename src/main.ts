@@ -1,6 +1,8 @@
 import './styles/hud.css';
 import { ARENA, createArena, disposeArena, initPhysics, stepArena, type Arena } from '../sim/arena.ts';
 import { IDLE_INPUT, rightCar } from '../sim/car.ts';
+import { hitStopFor } from '../sim/feel.ts';
+import { Vector3 } from 'three';
 import { awardAir, awardSmash, createRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
 import { createAudio } from './audio/audio.ts';
 import { MIX, SMASH_SOUNDS, comboRate, impactVoice, landVoice, roundCues, smashVoice } from './audio/mix.ts';
@@ -21,6 +23,12 @@ const LOOP = {
 } as const;
 
 const PLAIN = { gain: 1, rate: 1 } as const;
+
+const POPUP = {
+  liftMetres: 1.2,
+} as const;
+
+const PROJECTED = new Vector3();
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game');
@@ -47,6 +55,7 @@ async function boot(): Promise<void> {
   const audio = createAudio();
   let best = loadBest();
   let impactCooldown = 0;
+  let hitStop = 0;
 
   function start(): void {
     audio.unlock();
@@ -67,9 +76,19 @@ async function boot(): Promise<void> {
   hud.showStart();
   hud.setMuted(audio.muted);
 
-  function grant(award: Award | null, previousMultiplier: number): void {
+  const popups: { award: Award; x: number; y: number; z: number }[] = [];
+
+  function popupAt(award: Award, x: number, y: number, z: number): void {
+    PROJECTED.set(x, y, z).project(stage.camera);
+    if (!(Math.abs(PROJECTED.x) <= 1 && Math.abs(PROJECTED.y) <= 1 && Math.abs(PROJECTED.z) <= 1)) return;
+    hud.popup((PROJECTED.x + 1) / 2, (1 - PROJECTED.y) / 2, award);
+  }
+
+  function grant(award: Award | null, previousMultiplier: number, at: { x: number; y: number; z: number }): void {
     if (!award) return;
     hud.award(award);
+    popups.push({ award, x: at.x, y: at.y + POPUP.liftMetres, z: at.z });
+    if (award.source.type === 'smash') hitStop = Math.max(hitStop, hitStopFor(award.points));
     if (award.source.type === 'air') audio.play('bonus', PLAIN, 'hud');
     else if (award.multiplier > previousMultiplier) audio.play('combo', { gain: 1, rate: comboRate(award.multiplier) }, 'hud');
   }
@@ -90,12 +109,14 @@ async function boot(): Promise<void> {
   function frame(now: number): void {
     const dt = Math.min(LOOP.maxFrameSeconds, (now - last) / 1000);
     last = now;
-    pending += dt;
+    const paused = Math.min(hitStop, dt);
+    hitStop -= paused;
+    pending += dt - paused;
     const sampled = controls.read();
     if (controls.consume('Enter')) start();
     if (controls.consume('KeyR') && round.phase === 'running') rightCar(arena.car);
     if (controls.consume('KeyM')) hud.setMuted(audio.toggleMute());
-    while (pending >= ARENA.timestep) {
+    while (pending >= ARENA.timestep && hitStop <= 0) {
       pending -= ARENA.timestep;
       const input = round.phase === 'running' ? sampled : IDLE_INPUT;
       const before = round.phase;
@@ -104,10 +125,11 @@ async function boot(): Promise<void> {
       const events = stepArena(arena, input);
       stepRound(round, ARENA.timestep);
       for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');
-      for (const kind of events.smashed) {
+      const carAt = { x: arena.car.state.x, y: arena.car.state.y, z: arena.car.state.z };
+      for (const [index, kind] of events.smashed.entries()) {
         audio.play(SMASH_SOUNDS[kind], smashVoice(speedBefore, Math.random()), 'effects');
         const previous = multiplierFor(round.combo);
-        grant(awardSmash(round, kind), previous);
+        grant(awardSmash(round, kind), previous, events.hits[index] ?? carAt);
       }
       for (const hit of events.hits) emitSmash(fx, hit.kind, hit, arena.car.state, Math.random);
       trackSkids(fx, rearWheels(arena.car.state), skidStrength(arena.car.state, input), floorAt);
@@ -116,7 +138,7 @@ async function boot(): Promise<void> {
       if (landing) audio.play('land', landing, 'effects');
       if (events.landedAir > 0) {
         const previous = multiplierFor(round.combo);
-        grant(awardAir(round, events.landedAir), previous);
+        grant(awardAir(round, events.landedAir), previous, carAt);
       }
       impactCooldown = Math.max(0, impactCooldown - ARENA.timestep);
       const impact = events.smashed.length === 0 && impactCooldown === 0 ? impactVoice(arena.car.state.impact, Math.random()) : null;
@@ -132,6 +154,8 @@ async function boot(): Promise<void> {
     carView.update(arena.car.state);
     fxView.update(fx, stage.camera);
     chase.update(stage.camera, arena.car.state, dt);
+    stage.camera.updateMatrixWorld();
+    for (const popup of popups.splice(0)) popupAt(popup.award, popup.x, popup.y, popup.z);
     stage.follow(arena.car.state.x, arena.car.state.z);
     stage.render();
     hud.update(round, arena.car.state, dt);

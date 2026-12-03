@@ -2,6 +2,8 @@ import type { CarState } from '../../sim/car.ts';
 import { ROUND, isLowTime, type Award, type RoundPhase, type RoundState } from '../../sim/round.ts';
 import { damp } from '../../sim/math.ts';
 import { installSpringVariables, springSeconds, stepSpring, UI_SPRINGS, type SpringState } from '../ui-spring.ts';
+import { comboMeter } from '../../sim/feel.ts';
+import { createPopups } from './popups.ts';
 import { createSwapText } from './swap-text.ts';
 
 export const HUD = {
@@ -16,6 +18,12 @@ export const HUD = {
   countdownLingerSeconds: 0.8,
   kmhPerMetre: 3.6,
   rollRate: 9,
+  resultRollRate: 3.2,
+  comboBump: 5,
+  bestBump: 8,
+  comboBumpCap: 4,
+  comboBumpShare: 0.25,
+  resultSettlePoints: 0.5,
 } as const;
 
 export interface HudResult {
@@ -29,6 +37,7 @@ export interface HudResult {
 export interface Hud {
   update(round: RoundState, car: CarState, dt: number): void;
   award(award: Award): void;
+  popup(nx: number, ny: number, award: Award): void;
   showStart(): void;
   showResult(result: HudResult): void;
   hidePanels(): void;
@@ -107,24 +116,31 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
 
   const over = element('div', 'panel over');
   const overScore = element('div', 'over-score');
-  const overNote = element('div', 'over-note');
+  const overNote = createSwapText('over-note', '');
   const overStats = element('div', 'over-stats');
   const againButton = element('button', 'go', 'Again');
   againButton.addEventListener('click', onStart);
-  over.append(element('h2', 'over-title', "Time's up"), overScore, overNote, overStats, againButton);
+  over.append(element('h2', 'over-title', "Time's up"), overScore, overNote.element, overStats, againButton);
 
   const mute = element('div', 'mute', 'Sound off');
+  const popups = createPopups();
 
-  root.append(timeBox, scoreBox, feed, speed, countdown, start, over, mute);
+  root.append(timeBox, scoreBox, feed, popups.element, speed, countdown, start, over, mute);
 
   const timeSpring: SpringState = { x: 0, v: 0 };
   const scoreSpring: SpringState = { x: 0, v: 0 };
+  const comboSpring: SpringState = { x: 0, v: 0 };
+  const overSpring: SpringState = { x: 0, v: 0 };
   let textClock = 0;
   let lastPhase: RoundPhase = 'ready';
   let lastSecond = -1;
   let countdownLinger = 0;
   let shownTime: number = ROUND.startSeconds;
   let shownScore = 0;
+  let overTarget = 0;
+  let overShown = 0;
+  let overRolling = false;
+  let overBest = false;
 
   function setShown(node: HTMLElement, shown: boolean): void {
     node.classList.toggle('shown', shown);
@@ -135,8 +151,14 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
       stepSpring(timeSpring, 0, UI_SPRINGS.bouncy, dt);
       stepSpring(scoreSpring, 0, UI_SPRINGS.bouncy, dt);
       timeValue.style.transform = `scale(${1 + timeSpring.x})`;
+      stepSpring(comboSpring, 0, UI_SPRINGS.bouncy, dt);
+      stepSpring(overSpring, 0, UI_SPRINGS.bouncy, dt);
       score.style.transform = `scale(${1 + scoreSpring.x})`;
-      comboFill.style.transform = `scaleX(${round.comboTimer / ROUND.comboWindow})`;
+      comboText.element.style.transform = `scale(${1 + comboSpring.x})`;
+      overScore.style.transform = `scale(${1 + overSpring.x})`;
+      const meter = comboMeter(round);
+      comboFill.style.transform = `scaleX(${meter.fraction})`;
+      comboBar.classList.toggle('urgent', meter.urgent);
 
       const low = isLowTime(round);
       timeValue.classList.toggle('low', low);
@@ -161,6 +183,19 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
         countdownText.set('Go');
         countdownLinger -= dt;
         if (countdownLinger <= 0) setShown(countdown, false);
+      }
+
+      if (overRolling) {
+        overShown = damp(overShown, overTarget, HUD.resultRollRate, dt);
+        const settled = overTarget - overShown < HUD.resultSettlePoints;
+        overScore.textContent = formatScore(settled ? overTarget : Math.round(overShown));
+        if (settled) {
+          overRolling = false;
+          if (overBest) {
+            overSpring.v += HUD.bestBump;
+            overNote.set('New best');
+          }
+        }
       }
 
       shownTime = round.timeLeft > shownTime ? damp(shownTime, round.timeLeft, HUD.rollRate, dt) : round.timeLeft;
@@ -188,17 +223,25 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
       enter(flyout);
       window.setTimeout(() => leave(flyout), HUD.flyoutSeconds * 1000);
 
+      comboSpring.v += HUD.comboBump * Math.min(award.multiplier, HUD.comboBumpCap) * HUD.comboBumpShare;
       timeSpring.v += Math.min(HUD.bumpMax, award.seconds * HUD.bumpPerSecond * 10);
       scoreSpring.v += HUD.scoreBump * Math.min(4, award.multiplier) * 0.6;
+    },
+    popup(nx, ny, award) {
+      popups.spawn(nx, ny, award);
     },
     showStart() {
       setShown(over, false);
       setShown(start, true);
     },
     showResult(result) {
-      overScore.textContent = formatScore(result.score);
-      overNote.textContent = result.newBest ? 'New best' : `Best ${formatScore(result.best)}`;
-      overNote.classList.toggle('best', result.newBest);
+      overTarget = result.score;
+      overShown = 0;
+      overBest = result.newBest;
+      overRolling = result.score > 0;
+      overScore.textContent = overRolling ? '0' : formatScore(result.score);
+      overNote.set(result.newBest && overRolling ? '' : result.newBest ? 'New best' : `Best ${formatScore(result.best)}`);
+      overNote.element.classList.toggle('best', result.newBest);
       overStats.textContent = `${result.smashed} smashed · best combo ×${Math.min(result.bestCombo, ROUND.maxMultiplier)}`;
       setShown(start, false);
       setShown(over, true);
