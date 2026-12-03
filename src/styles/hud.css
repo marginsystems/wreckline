@@ -211,6 +211,11 @@ body {
   color: var(--gold);
 }
 
+.popup-label {
+  font-size: 24px;
+  color: var(--pickup, var(--ink));
+}
+
 .feed {
   position: absolute;
   top: 20px;
@@ -246,6 +251,14 @@ body {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.feed-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--pickup, var(--ink));
+  align-self: center;
 }
 
 .feed-points {
