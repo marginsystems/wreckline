@@ -312,7 +312,7 @@ export function applyPickup(car: Car, kind: PickupKind): PickupEffect {
 const ZONE_WEAPONS: Readonly<Record<keyof Loadout, string>> = { front: 'Ram', side: 'Blades', rear: 'Spikes' };
 
 export function describePickup(effect: PickupEffect): string {
-  if (effect.kind === 'repair') return Math.round(effect.healed) > 0 ? `Repair +${Math.round(effect.healed)}` : 'Repair maxed';
+  if (effect.kind === 'repair') return effect.healed > 0 ? `Repair +${Math.round(effect.healed)}` : 'Repair maxed';
   if (effect.kind === 'armour') return effect.gained > 0 ? `Armour ×${effect.armour.toFixed(1)}` : 'Armour maxed';
   if (effect.kind === 'weapon') return effect.gained ? `${ZONE_WEAPONS[effect.zone]} level ${effect.level}` : `${ZONE_WEAPONS[effect.zone]} maxed`;
   if (effect.kind === 'nitro') return 'Nitro full';
