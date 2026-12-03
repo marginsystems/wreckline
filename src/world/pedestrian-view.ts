@@ -108,9 +108,9 @@ function legParts(): readonly Part[] {
   ];
 }
 
-function instanced(parts: readonly Part[], count: number, material: THREE.Material): THREE.InstancedMesh {
+function instanced(parts: readonly Part[], count: number, material: THREE.Material, casts: boolean): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(mergeParts(parts), material, count);
-  mesh.castShadow = true;
+  mesh.castShadow = casts;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   return mesh;
@@ -132,12 +132,12 @@ export interface PedestrianView {
 export function createPedestrianView(crowd: Crowd): PedestrianView {
   const count = crowd.walkers.length;
   const material = toon({ vertexColors: true });
-  const head = instanced(headParts(), count, material);
-  const hair = instanced(hairParts(), count, material);
-  const hat = instanced(hatParts(), count, material);
-  const torso = instanced(torsoParts(), count, material);
-  const arms = instanced(armParts(), count * 2, material);
-  const legs = instanced(legParts(), count * 2, material);
+  const head = instanced(headParts(), count, material, false);
+  const hair = instanced(hairParts(), count, material, false);
+  const hat = instanced(hatParts(), count, material, false);
+  const torso = instanced(torsoParts(), count, material, true);
+  const arms = instanced(armParts(), count * 2, material, false);
+  const legs = instanced(legParts(), count * 2, material, true);
   const meshes = [head, hair, hat, torso, arms, legs];
   const object = new THREE.Group();
   object.name = 'pedestrians';

@@ -1,5 +1,6 @@
 import './styles/hud.css';
-import { ARENA, createArena, disposeArena, initPhysics, stepArena, type Arena, type CarHit } from '../sim/arena.ts';
+import { ARENA, createArena, disposeArena, initPhysics, startAreas, starterSpot, stepArena, type Arena, type CarHit } from '../sim/arena.ts';
+import { createCrowd, stepCrowd, strikersOf, type PedestrianHit } from '../sim/pedestrians.ts';
 import { IDLE_INPUT, rightCar, type CarInput } from '../sim/car.ts';
 import { ROSTER, RIVAL_KINDS } from '../sim/roster.ts';
 import { createBrain, thinkRival } from '../sim/rivals.ts';
@@ -7,7 +8,7 @@ import { smoothstep } from '../sim/math.ts';
 import { boomHit } from '../sim/camera-boom.ts';
 import { hitStopFor } from '../sim/feel.ts';
 import { Vector3 } from 'three';
-import { awardDamage, awardWreck, createRound, judgeRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
+import { awardDamage, awardPedestrian, awardWreck, createRound, judgeRound, multiplierFor, startCountdown, stepRound, type Award } from '../sim/round.ts';
 import { createAudio } from './audio/audio.ts';
 import { MIX, SMASH_SOUNDS, comboRate, impactVoice, landVoice, roundCues, smashVoice } from './audio/mix.ts';
 import { buildTown, slabHeightAt } from '../sim/town.ts';
@@ -16,9 +17,11 @@ import { createHud } from './hud/hud.ts';
 import { createControls } from './input.ts';
 import { loadBest, saveBest } from './best-score.ts';
 import { createStage } from './render/stage.ts';
-import { clearFx, createFx, emitSmash, rearWheels, skidStrength, stepFx, trackSkids } from './effects/fx.ts';
+import { clearFx, createFx, emitBump, emitDust, emitSmash, rearWheels, skidStrength, stepFx, trackSkids } from './effects/fx.ts';
 import { createFxView } from './effects/fx-view.ts';
+import { createFlaggerView } from './world/flagger-view.ts';
 import { createFleetView } from './world/fleet-view.ts';
+import { createPedestrianView } from './world/pedestrian-view.ts';
 import { createPropView } from './world/prop-view.ts';
 import { createTownView } from './world/town-view.ts';
 
@@ -40,6 +43,15 @@ const CLASH = {
   shakePerDamage: 0.012,
 } as const;
 
+const BUMP = {
+  quietSpeed: 4,
+  loudSpeed: 20,
+  quietGain: 0.3,
+  loudGain: 0.8,
+  rate: 1.25,
+  shake: 0.12,
+} as const;
+
 const LINEUP = [ROSTER.brawler, ...RIVAL_KINDS.map((kind) => ROSTER[kind])];
 
 const PROJECTED = new Vector3();
@@ -59,6 +71,13 @@ async function boot(): Promise<void> {
   stage.scene.add(props.object);
   const fleet = createFleetView(LINEUP.map((spec) => ({ kind: spec.kind, paint: spec.paint, loadout: spec.loadout })));
   stage.scene.add(fleet.object);
+  const crowd = createCrowd(town, Math.random, startAreas(town.spawn, LINEUP.length), town.spawn);
+  const people = createPedestrianView(crowd);
+  stage.scene.add(people.object);
+  const flagger = createFlaggerView();
+  const starter = starterSpot(town.spawn);
+  flagger.place(starter.x, starter.z, starter.yaw);
+  stage.scene.add(flagger.object);
   const fx = createFx();
   const fxView = createFxView();
   stage.scene.add(fxView.object);
@@ -131,13 +150,22 @@ async function boot(): Promise<void> {
     if (hit.wrecked) grant(awardWreck(round, name), multiplierFor(round.combo), hit);
   }
 
+  function bump(hit: PedestrianHit): void {
+    const loud = smoothstep(BUMP.quietSpeed, BUMP.loudSpeed, hit.speed);
+    emitBump(fx, hit, Math.random);
+    if (hit.striker !== 0) return;
+    audio.play('land', { gain: BUMP.quietGain + (BUMP.loudGain - BUMP.quietGain) * loud, rate: BUMP.rate }, 'effects');
+    chase.shake(BUMP.shake * loud);
+    grant(awardPedestrian(round), multiplierFor(round.combo), hit);
+  }
+
   function finish(): void {
     const newBest = round.score > best;
     if (newBest) {
       best = round.score;
       saveBest(best);
     }
-    hud.showResult({ score: round.score, best, newBest, outcome: round.outcome ?? 'time', wrecks: round.wrecks, damage: round.damageDealt, bestCombo: round.bestCombo });
+    hud.showResult({ score: round.score, best, newBest, outcome: round.outcome ?? 'time', wrecks: round.wrecks, pedestrians: round.pedestrians, damage: round.damageDealt, bestCombo: round.bestCombo });
     chase.setMode('orbit', arena.car.state);
   }
 
@@ -165,6 +193,7 @@ async function boot(): Promise<void> {
       const events = stepArena(arena, inputs);
       stepRound(round, ARENA.timestep);
       for (const hit of events.carHits) clash(hit);
+      for (const hit of stepCrowd(crowd, town, strikersOf(arena.cars), ARENA.timestep, Math.random)) bump(hit);
       judgeRound(round, { playerWrecked: arena.car.racer.wrecked, rivalsLeft: arena.cars.slice(1).filter((car) => !car.racer.wrecked).length });
       for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');
       for (const kind of events.smashed) audio.play(SMASH_SOUNDS[kind], smashVoice(speedBefore, Math.random()), 'effects');
@@ -186,6 +215,9 @@ async function boot(): Promise<void> {
     audio.drive(arena.car.state, round.phase === 'running' ? sampled : IDLE_INPUT);
     fleet.update(arena.cars.map((car) => car.state));
     arena.cars.forEach((car, i) => fleet.setCondition(i, car.racer.health / car.spec.health, car.racer.wrecked));
+    people.update(crowd, dt);
+    for (const puff of people.puffs()) emitDust(fx, puff, Math.random);
+    flagger.update(round.phase, round.countdown, round.elapsed, dt);
     fxView.update(fx, stage.camera);
     chase.update(stage.camera, arena.car.state, dt, (from, to) => boomHit(arena, from, to, CHASE.blockerMass));
     stage.camera.updateMatrixWorld();
@@ -197,7 +229,7 @@ async function boot(): Promise<void> {
   }
   requestAnimationFrame(frame);
 
-  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, fx, get arena() { return arena; } } });
+  if (import.meta.env.DEV) Object.assign(window, { wreckline: { round, stage, audio, fx, crowd, get arena() { return arena; } } });
 }
 
 void boot();

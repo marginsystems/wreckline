@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { awardDamage, awardWreck, createRound, isLowTime, judgeRound, ROUND, startCountdown, stepRound } from './round.ts';
+import { awardDamage, awardPedestrian, awardWreck, createRound, isLowTime, judgeRound, ROUND, startCountdown, stepRound } from './round.ts';
 
 function running() {
   const round = createRound();
@@ -81,4 +81,20 @@ test('the round ends when the clock runs out, and time can run low first', () =>
   assert.equal(round.outcome, 'time');
   assert.equal(round.timeLeft, 0);
   assert.ok(!isLowTime(round));
+});
+
+test('knocking a pedestrian over scores, adds time and counts toward the combo', () => {
+  const round = createRound();
+  assert.equal(awardPedestrian(round), null);
+  startCountdown(round);
+  stepRound(round, ROUND.countdownSeconds + 0.01);
+  const time = round.timeLeft;
+  const first = awardPedestrian(round);
+  assert.ok(first);
+  assert.equal(first.points, ROUND.pedestrianPoints);
+  assert.equal(first.source.type, 'pedestrian');
+  assert.equal(round.timeLeft, time + ROUND.pedestrianSeconds);
+  const second = awardPedestrian(round);
+  assert.equal(second?.points, ROUND.pedestrianPoints * 2);
+  assert.equal(round.pedestrians, 2);
 });

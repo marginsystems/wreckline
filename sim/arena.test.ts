@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { createArena, disposeArena, gridArea, gridSlots, initPhysics, stepArena, type Arena, type CarHit, type SmashHit } from './arena.ts';
+import { ARENA, createArena, disposeArena, gridArea, gridSlots, initPhysics, startAreas, starterSpot, stepArena, type Arena, type CarHit, type SmashHit } from './arena.ts';
 import { IDLE_INPUT, placeCar, type CarInput } from './car.ts';
 import { RIVAL_KINDS, ROSTER } from './roster.ts';
 import { insideRect } from './town.ts';
@@ -149,4 +149,18 @@ test('a gentle nudge does no damage, and a car with no health left is wrecked', 
   assert.equal(victim.racer.wrecked, true);
   assert.equal(victim.racer.health, 0);
   disposeArena(arena);
+});
+
+test('the flag starter stands ahead of the front row, clear of every car, facing the grid', () => {
+  const town = buildTown();
+  const spot = starterSpot(town.spawn);
+  const slots = gridSlots(town.spawn, 6);
+  const forward = { x: Math.sin(town.spawn.yaw), z: Math.cos(town.spawn.yaw) };
+  const ahead = (spot.x - town.spawn.x) * forward.x + (spot.z - town.spawn.z) * forward.z;
+  assert.ok(Math.abs(ahead - ARENA.starterAhead) < 1e-9);
+  for (const slot of slots) assert.ok(Math.hypot(slot.x - spot.x, slot.z - spot.z) > 4);
+  assert.ok(Math.abs(Math.cos(spot.yaw - town.spawn.yaw) + 1) < 1e-9);
+  const areas = startAreas(town.spawn, 6);
+  assert.ok(areas.some((area) => insideRect(area, spot.x, spot.z)));
+  for (const slot of slots) assert.ok(areas.some((area) => insideRect(area, slot.x, slot.z)));
 });

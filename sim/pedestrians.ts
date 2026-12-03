@@ -1,8 +1,12 @@
+import type { Car } from './car.ts';
 import { damp, dampAngle } from './math.ts';
+import { headingOf } from './rivals.ts';
 import { insideRect, slabHeightAt, TOWN, type Block, type Random, type Rect, type Town } from './town.ts';
 
 export const CROWD = {
-  count: 48,
+  count: 90,
+  spectators: 14,
+  spectatorReach: 45,
   looks: 8,
   builds: 3,
   radius: 0.3,
@@ -251,12 +255,19 @@ function pickTarget(crowd: Crowd, town: Town, walker: Walker, random: Random): b
   return roam(crowd, town, walker, random, { x: walker.x, z: walker.z, w: 2 * CROWD.roamReach, d: 2 * CROWD.roamReach }, CROWD.roamReach);
 }
 
-function spawnSpot(crowd: Crowd, town: Town, random: Random, strikers: readonly Striker[]): Spot | null {
+export interface Gathering {
+  readonly x: number;
+  readonly z: number;
+}
+
+function spawnSpot(crowd: Crowd, town: Town, random: Random, strikers: readonly Striker[], gather: Gathering | null = null): Spot | null {
+  const blocks = gather ? crowd.blocks.filter((block) => Math.hypot(block.x - gather.x, block.z - gather.z) < CROWD.spectatorReach + Math.max(block.w, block.d) / 2) : crowd.blocks;
   for (let i = 0; i < CROWD.spawnTries; i++) {
-    const block = crowd.blocks[Math.floor(random() * crowd.blocks.length)];
+    const block = blocks[Math.floor(random() * blocks.length)];
     if (!block) return null;
     const spot = ringSpot(block, (random() * 2 - 1) * CROWD.laneSpread, random);
     if (!isFootpath(town, crowd.keepClear, spot.x, spot.z)) continue;
+    if (gather && Math.hypot(spot.x - gather.x, spot.z - gather.z) > CROWD.spectatorReach) continue;
     if (strikers.some((striker) => Math.hypot(striker.x - spot.x, striker.z - spot.z) < CROWD.respawnClear)) continue;
     return spot;
   }
@@ -286,7 +297,7 @@ function settle(crowd: Crowd, town: Town, walker: Walker, spot: Spot, random: Ra
   if (!pickTarget(crowd, town, walker, random)) walker.timer = CROWD.retryDelay;
 }
 
-export function createCrowd(town: Town, random: Random, keepClear: readonly Rect[]): Crowd {
+export function createCrowd(town: Town, random: Random, keepClear: readonly Rect[], gather: Gathering | null = null): Crowd {
   const blocks = town.blocks.filter((block) => town.slabs.some((slab) => insideRect(slab, block.x, block.z)));
   const crowd: Crowd = { walkers: [], blocks, keepClear };
   for (let id = 0; id < CROWD.count; id++) {
@@ -321,7 +332,7 @@ export function createCrowd(town: Town, random: Random, keepClear: readonly Rect
       timer: CROWD.retryDelay,
     };
     crowd.walkers.push(walker);
-    const spot = spawnSpot(crowd, town, random, []);
+    const spot = (id < CROWD.spectators ? spawnSpot(crowd, town, random, [], gather) : null) ?? spawnSpot(crowd, town, random, []);
     if (spot) settle(crowd, town, walker, spot, random);
   }
   return crowd;
@@ -498,4 +509,8 @@ export function stepCrowd(crowd: Crowd, town: Town, strikers: readonly Striker[]
     else walk(crowd, town, walker, dt, random);
   }
   return hits;
+}
+
+export function strikersOf(cars: readonly Car[]): Striker[] {
+  return cars.map((car, id) => ({ id, x: car.state.x, z: car.state.z, yaw: headingOf(car), vx: car.state.vx, vz: car.state.vz, halfWidth: car.spec.frame.halfWidth, halfLength: car.spec.frame.halfLength }));
 }

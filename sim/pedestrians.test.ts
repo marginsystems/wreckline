@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCrowd, CROWD, isCrossing, isFootpath, stepCrowd, type Crowd, type PedestrianHit, type Striker, type Walker } from './pedestrians.ts';
+import { createCrowd, CROWD, strikersOf, isCrossing, isFootpath, stepCrowd, type Crowd, type PedestrianHit, type Striker, type Walker } from './pedestrians.ts';
+import { createArena, disposeArena, initPhysics } from './arena.ts';
+import { RIVAL_KINDS, ROSTER } from './roster.ts';
 import { buildTown, createRandom, insideRect, slabHeightAt, TOWN, type Rect } from './town.ts';
 
 const town = buildTown();
@@ -129,4 +131,28 @@ test('a knocked walker lands, is gone, and comes back far from every car', () =>
   assert.ok(waited >= CROWD.respawn[0] - DT);
   assert.ok(Math.hypot(walker.x - parked.x, walker.z - parked.z) > CROWD.respawnClear);
   assert.ok(isFootpath(town, [], walker.x, walker.z));
+});
+
+test('every car in the race is a striker with its own size, heading and speed', async () => {
+  await initPhysics();
+  const lineup = [ROSTER.brawler, ...RIVAL_KINDS.map((kind) => ROSTER[kind])];
+  const arena = createArena(town, lineup);
+  const strikers = strikersOf(arena.cars);
+  assert.equal(strikers.length, lineup.length);
+  strikers.forEach((striker, i) => {
+    const spec = lineup[i];
+    assert.ok(spec);
+    assert.equal(striker.id, i);
+    assert.equal(striker.halfLength, spec.frame.halfLength);
+    assert.ok(Math.abs(striker.yaw - town.spawn.yaw) < 1e-3);
+  });
+  disposeArena(arena);
+});
+
+test('spectators gather on the footpaths near the start line', () => {
+  const gather = { x: town.spawn.x, z: town.spawn.z };
+  const crowd = createCrowd(town, createRandom(5), [startGrid], gather);
+  const near = crowd.walkers.filter((walker) => Math.hypot(walker.x - gather.x, walker.z - gather.z) <= CROWD.spectatorReach);
+  assert.ok(near.length >= CROWD.spectators, `${near.length} near the start`);
+  for (const walker of near) assert.ok(isFootpath(town, [startGrid], walker.x, walker.z));
 });

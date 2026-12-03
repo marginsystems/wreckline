@@ -19,6 +19,9 @@ export const ARENA = {
   gridColumnOffset: 3.2,
   gridRowGap: 7.5,
   gridMargin: 4,
+  starterAhead: 5,
+  starterSide: 5.8,
+  starterClear: 2.5,
 } as const;
 
 export interface PropBody {
@@ -85,6 +88,17 @@ export function gridArea(spawn: Spawn, count: number): Rect {
   const x0 = Math.min(...xs) - ARENA.gridMargin, x1 = Math.max(...xs) + ARENA.gridMargin;
   const z0 = Math.min(...zs) - ARENA.gridMargin, z1 = Math.max(...zs) + ARENA.gridMargin;
   return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
+}
+
+export function starterSpot(spawn: Spawn): GridSlot {
+  const fx = Math.sin(spawn.yaw), fz = Math.cos(spawn.yaw);
+  return { x: spawn.x + fx * ARENA.starterAhead + fz * ARENA.starterSide, z: spawn.z + fz * ARENA.starterAhead - fx * ARENA.starterSide, yaw: spawn.yaw + Math.PI };
+}
+
+export function startAreas(spawn: Spawn, count: number): Rect[] {
+  const starter = starterSpot(spawn);
+  const side = ARENA.starterClear * 2;
+  return [gridArea(spawn, count), { x: starter.x, z: starter.z, w: side, d: side }];
 }
 
 let ready: Promise<void> | null = null;

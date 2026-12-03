@@ -34,6 +34,7 @@ export interface HudResult {
   readonly newBest: boolean;
   readonly outcome: Outcome;
   readonly wrecks: number;
+  readonly pedestrians: number;
   readonly damage: number;
   readonly bestCombo: number;
 }
@@ -274,7 +275,7 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
       overNote.element.classList.toggle('best', result.newBest);
       overTitle.set(OUTCOME_TITLES[result.outcome]);
       overTitle.element.classList.toggle('won', result.outcome === 'won');
-      overStats.textContent = `${result.wrecks} wrecked · ${Math.round(result.damage)} damage dealt · best combo ×${Math.min(result.bestCombo, ROUND.maxMultiplier)}`;
+      overStats.textContent = `${result.wrecks} wrecked · ${Math.round(result.damage)} damage dealt · ${result.pedestrians} bowled over · best combo ×${Math.min(result.bestCombo, ROUND.maxMultiplier)}`;
       setShown(start, false);
       setShown(over, true);
     },

@@ -156,9 +156,9 @@ function clothGeometry(): Cloth {
   return { geometry, rest };
 }
 
-function rigid(parts: readonly Part[], material: THREE.Material): THREE.Mesh {
+function rigid(parts: readonly Part[], material: THREE.Material, casts: boolean): THREE.Mesh {
   const mesh = new THREE.Mesh(mergeParts(parts), material);
-  mesh.castShadow = true;
+  mesh.castShadow = casts;
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -181,16 +181,16 @@ export function createFlaggerView(): FlaggerView {
   arm.name = 'flag-arm';
   arm.rotation.order = 'ZXY';
   arm.position.set(-FLAGGER.shoulderX, FLAGGER.shoulderY - FLAGGER.hipY, 0);
-  const legLeft = rigid(legParts(), material);
-  const legRight = rigid(legParts(), material);
+  const legLeft = rigid(legParts(), material, false);
+  const legRight = rigid(legParts(), material, false);
   legLeft.position.set(FLAGGER.hipX, FLAGGER.hipY, 0);
   legRight.position.set(-FLAGGER.hipX, FLAGGER.hipY, 0);
   const cloth = clothGeometry();
   const flag = new THREE.Mesh(cloth.geometry, toon({ vertexColors: true, side: THREE.DoubleSide }));
   flag.castShadow = true;
   flag.name = 'flag';
-  arm.add(rigid(armParts(), material), flag);
-  upper.add(rigid(bodyParts(), material), arm);
+  arm.add(rigid(armParts(), material, false), flag);
+  upper.add(rigid(bodyParts(), material, true), arm);
   figure.add(legLeft, legRight, upper);
   object.add(figure);
 

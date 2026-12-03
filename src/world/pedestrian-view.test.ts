@@ -21,6 +21,7 @@ test('the whole crowd draws with a handful of instanced meshes', () => {
     assert.ok(mesh.count >= crowd.walkers.length);
     assert.ok(mesh.instanceColor, 'each walker has its own colours');
   }
+  assert.ok(meshes.filter((mesh) => mesh.castShadow).length <= 2, 'only the torso and legs cast shadows');
 });
 
 test('a knocked walker tumbles, then vanishes in a puff where they land', () => {
