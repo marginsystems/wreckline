@@ -156,7 +156,8 @@ async function boot(): Promise<void> {
     if (hit.striker !== 0) return;
     audio.play('land', { gain: BUMP.quietGain + (BUMP.loudGain - BUMP.quietGain) * loud, rate: BUMP.rate }, 'effects');
     chase.shake(BUMP.shake * loud);
-    grant(awardPedestrian(round), multiplierFor(round.combo), hit);
+    const before = multiplierFor(round.combo);
+    grant(awardPedestrian(round), before, hit);
   }
 
   function finish(): void {
