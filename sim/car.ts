@@ -106,6 +106,16 @@ export const CAR = {
   rpmResponse: 9,
   wheelSpinResponse: 6,
   spinThrottle: 0.2,
+  restClearance: 0.05,
+  spawnLift: 0.1,
+  placeLift: 0.4,
+  lateralEpsilon: 1e-4,
+  gripYawMinSpeed: 1,
+  launchSpeed: 1,
+  groundedUpY: 0.5,
+  stuckUpY: 0.35,
+  bodyFriction: 0.4,
+  bodyRestitution: 0.1,
 } as const;
 
 export const BOOST_FULL = 1;
@@ -167,12 +177,12 @@ const WHEELS: readonly (readonly [number, number, boolean])[] = [
   [-CAR.wheelX, CAR.wheelRearZ, false],
 ];
 
-export const restHeight = (): number => -CAR.wheelY + CAR.suspensionRest + CAR.wheelRadius - 0.05;
+export const restHeight = (): number => -CAR.wheelY + CAR.suspensionRest + CAR.wheelRadius - CAR.restClearance;
 
 export const yawQuaternion = (yaw: number): RAPIER.Rotation => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
 
 export function createCar(world: RAPIER.World, x: number, z: number, yaw: number): Car {
-  const y = restHeight() + 0.1;
+  const y = restHeight() + CAR.spawnLift;
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
@@ -186,8 +196,8 @@ export function createCar(world: RAPIER.World, x: number, z: number, yaw: number
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(CAR.halfWidth, CAR.halfHeight, CAR.halfLength)
       .setMassProperties(CAR.mass, { x: 0, y: CAR.centreOfMassY, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 })
-      .setFriction(0.4)
-      .setRestitution(0.1),
+      .setFriction(CAR.bodyFriction)
+      .setRestitution(CAR.bodyRestitution),
     body,
   );
   const vehicle = world.createVehicleController(body);
@@ -231,7 +241,7 @@ function settleModel(state: CarState): void {
 }
 
 export function placeCar(car: Car, x: number, z: number, yaw: number): void {
-  car.body.setTranslation({ x, y: restHeight() + 0.4, z }, true);
+  car.body.setTranslation({ x, y: restHeight() + CAR.placeLift, z }, true);
   car.body.setRotation(yawQuaternion(yaw), true);
   car.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   car.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -321,7 +331,7 @@ export function stepHandling(state: CarState, motion: PlanarMotion, input: CarIn
   const beforeGrip = Math.hypot(forward, lateral);
   lateral *= Math.exp(-state.grip * dt);
   const afterGrip = Math.hypot(forward, lateral);
-  if (afterGrip > 1e-4) {
+  if (afterGrip > CAR.lateralEpsilon) {
     const keep = lerp(CAR.slideSpeedKeep, CAR.gripSpeedKeep, traction) * (CAR.sidewaysSpeedKeep + (1 - CAR.sidewaysSpeedKeep) * Math.abs(Math.cos(slip)));
     const scale = (afterGrip + (beforeGrip - afterGrip) * keep) / afterGrip;
     forward *= scale;
@@ -333,7 +343,7 @@ export function stepHandling(state: CarState, motion: PlanarMotion, input: CarIn
 
   const direction = forward < CAR.reverseSpeed ? -1 : 1;
   const rolling = clamp(speed / CAR.rollingSpeed, 0, 1);
-  const gripYaw = Math.min(CAR.maxYawRate, CAR.lateralAccelLimit / Math.max(speed, 1));
+  const gripYaw = Math.min(CAR.maxYawRate, CAR.lateralAccelLimit / Math.max(speed, CAR.gripYawMinSpeed));
   const slideYaw = powerOver ? CAR.donutYawRate : CAR.driftYawRate;
   let yawTarget = state.steer * lerp(slideYaw, gripYaw, traction) * rolling * direction;
   if (forward > 0 && !powerOver) yawTarget += slip * CAR.selfAlign * (1 - traction);
@@ -350,7 +360,7 @@ export function stepHandling(state: CarState, motion: PlanarMotion, input: CarIn
   const spinning = state.drifting && input.throttle > CAR.spinThrottle;
   let rpmTarget = rpmFor(forward, state.gear);
   if (spinning) rpmTarget = Math.max(rpmTarget, CAR.rpmSpinFloor + CAR.rpmSpinThrottle * input.throttle);
-  if (speed < 1 && input.throttle > 0) rpmTarget = Math.max(rpmTarget, CAR.rpmLaunch);
+  if (speed < CAR.launchSpeed && input.throttle > 0) rpmTarget = Math.max(rpmTarget, CAR.rpmLaunch);
   state.rpm = damp(state.rpm, rpmTarget, CAR.rpmResponse, dt);
   state.wheelSpin = damp(state.wheelSpin, spinning ? 1 : 0, CAR.wheelSpinResponse, dt);
 
@@ -363,7 +373,7 @@ export function driveCar(car: Car, input: CarInput, dt: number): void {
   const spin = body.angvel();
   const forward = forwardOf(body.rotation());
   const yaw = Math.atan2(forward.x, forward.z);
-  const grounded = state.grounded >= CAR.minGroundedWheels && state.upY > 0.5;
+  const grounded = state.grounded >= CAR.minGroundedWheels && state.upY > CAR.groundedUpY;
 
   if (grounded) {
     const next = stepHandling(state, { vx: velocity.x, vz: velocity.z, yaw, yawRate: spin.y }, input, dt);
@@ -425,7 +435,7 @@ export function readCar(car: Car, dt: number): void {
   state.sinceLanding = wasAirborne && grounded > 0 ? 0 : state.sinceLanding + dt;
   state.impact = state.sinceLanding < CAR.landingQuietSeconds ? 0 : Math.max(0, lost / dt - CAR.impactThreshold);
   state.airborne = grounded === 0 ? state.airborne + dt : 0;
-  const stuck = state.upY < 0.35 && state.speed < CAR.uprightMaxSpeed;
+  const stuck = state.upY < CAR.stuckUpY && state.speed < CAR.uprightMaxSpeed;
   state.upsideDown = stuck ? state.upsideDown + dt : 0;
   if (state.upsideDown > CAR.uprightSeconds) rightCar(car);
 }
