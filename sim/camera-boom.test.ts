@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { createArena, disposeArena, initPhysics } from './arena.ts';
-import { boomHit, boomPoint, boomTarget, placeBoom, stepBoom, type Boom, type BoomTuning } from './camera-boom.ts';
+import { createArena, disposeArena, initPhysics, stepArena } from './arena.ts';
+import { IDLE_INPUT, placeCar } from './car.ts';
+import { ROSTER } from './roster.ts';
+import { boomHit, boomPoint, carInBoom, RESTING_LIFT, stepLift, type Lift, type LiftTuning, boomTarget, placeBoom, stepBoom, type Boom, type BoomTuning } from './camera-boom.ts';
 import type { PropPlacement, Town } from './town.ts';
 
 before(() => initPhysics());
@@ -126,4 +128,48 @@ test('parked cars and lamp posts block the boom, cones do not', () => {
   const post = boomHit(lamp, PIVOT, { x: 0, y: 3, z: 9 }, BLOCKER_MASS);
   assert.ok(post !== null && post > 4.5 && post < 5, `lamp hit at ${post}`);
   disposeArena(lamp);
+});
+
+const LIFT: LiftTuning = { overCarLift: 3, liftRate: 6, dropRate: 2.5, liftHold: 0.6 };
+
+test('a rival right behind the player does not block the boom but is seen hiding the player', () => {
+  const arena = createArena(lot([]), [ROSTER.brawler, ROSTER.brick]);
+  const [player, brick] = arena.cars;
+  assert.ok(player && brick);
+  placeCar(player, 0, 6, 0);
+  placeCar(brick, 0, 1.2, 0);
+  stepArena(arena, IDLE_INPUT);
+  const y = player.state.y;
+  const sight = { x: 0, y: y + 0.3, z: 6 };
+  const camera = { x: 0, y: y + 2.9, z: -1.4 };
+  assert.equal(boomHit(arena, { x: 0, y: y + 1.2, z: 6 }, camera, BLOCKER_MASS), null);
+  assert.equal(carInBoom(arena, sight, camera), true);
+  assert.equal(carInBoom(arena, sight, { x: 0, y: y + 5.9, z: -1.4 }), false, 'the lifted line looks over the van');
+  assert.equal(carInBoom(arena, sight, { x: 7, y: y + 2.9, z: 0 }), false, 'a line off to the side is clear');
+  placeCar(brick, 0, -4, 0);
+  stepArena(arena, IDLE_INPUT);
+  assert.equal(carInBoom(arena, sight, camera), false, 'a rival well behind the camera hides nothing');
+  disposeArena(arena);
+});
+
+test('the camera eases up over a car, holds, then eases back down with no jump', () => {
+  let lift: Lift = RESTING_LIFT;
+  const heights: number[] = [];
+  for (let i = 0; i < 90; i++) {
+    lift = stepLift(lift, true, LIFT, FRAME);
+    heights.push(lift.height);
+  }
+  assert.ok((heights[0] ?? 0) < LIFT.overCarLift * 0.2, 'first frame moves a little');
+  assert.ok(Math.abs(lift.height - LIFT.overCarLift) < 0.05);
+  const top = lift.height;
+  for (let i = 0; i < Math.round(LIFT.liftHold / FRAME) - 1; i++) lift = stepLift(lift, false, LIFT, FRAME);
+  assert.ok(lift.height >= top - 1e-9, 'held while the line has just cleared');
+  const falling: number[] = [];
+  for (let i = 0; i < 240; i++) {
+    lift = stepLift(lift, false, LIFT, FRAME);
+    falling.push(lift.height);
+  }
+  const steps = falling.map((h, i) => (i === 0 ? top - h : (falling[i - 1] ?? h) - h));
+  assert.ok(Math.max(...steps) < LIFT.overCarLift * 0.1, 'no single-frame drop');
+  assert.ok(lift.height < 0.05);
 });

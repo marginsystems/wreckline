@@ -1,14 +1,16 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { clamp, lerp, smoothstep } from './math.ts';
+import { clamp, damp, lerp } from './math.ts';
+import { ROSTER, type CarFrame, type CarSpec, type Loadout } from './roster.ts';
 
 export interface CarInput {
   readonly throttle: number;
   readonly brake: number;
   readonly steer: number;
   readonly handbrake: boolean;
+  readonly boost: boolean;
 }
 
-export const IDLE_INPUT: CarInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+export const IDLE_INPUT: CarInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
 
 export const CAR = {
   halfWidth: 0.95,
@@ -27,33 +29,102 @@ export const CAR = {
   compression: 3.2,
   relaxation: 3.8,
   maxSuspensionForce: 80000,
-  frictionSlip: 2.6,
-  sideStiffness: 1.4,
-  handbrakeFrictionSlip: 0.9,
-  handbrakeSideStiffness: 0.45,
-  engineForce: 11200,
-  reverseForce: 6400,
-  topSpeed: 36,
-  reverseTopSpeed: 12,
-  brakeForce: 80,
-  handbrakeForce: 30,
-  rollingBrake: 3,
-  maxSteer: 0.58,
-  steerAtTopSpeed: 0.17,
-  steerRate: 4.2,
-  steerReturnRate: 7,
-  downforcePerSpeedSq: 3.2,
-  linearDamping: 0.08,
+  wheelSteerAngle: 0.55,
   angularDamping: 1.1,
   airAngularDamping: 2.4,
   uprightSeconds: 1.6,
   uprightMaxSpeed: 3,
   uprightLift: 1.4,
-  impactThreshold: 9,
+  impactThreshold: 12,
+  landingQuietSeconds: 0.25,
+  minGroundedWheels: 2,
+  engineAccel: 12,
+  boostAccel: 9,
+  topSpeed: 34,
+  boostTopSpeed: 45,
+  reverseAccel: 8,
+  reverseTopSpeed: 12,
+  brakeDecel: 26,
+  handbrakeDecel: 5,
+  engineBrake: 1.6,
+  drag: 0.035,
+  gripFull: 9.5,
+  gripCoastSlide: 1.8,
+  gripPowerSlide: 1.35,
+  gripHandbrake: 0.55,
+  gripLossRate: 12,
+  gripRecoveryRate: 1.5,
+  driftEnterSlip: 0.14,
+  driftExitSlip: 0.05,
+  driftMinSpeed: 4,
+  driftExitSpeed: 1.2,
+  powerOverMaxSpeed: 9,
+  powerOverThrottle: 0.8,
+  powerOverSteer: 0.85,
+  powerOverMinSpeed: 1.5,
+  kickThrottle: 0.6,
+  kickSteer: 0.8,
+  kickMinSpeed: 6,
+  kickSeconds: 0.18,
+  brakeFlickBrake: 0.5,
+  brakeFlickSteer: 0.6,
+  brakeFlickMinSpeed: 10,
+  handbrakeMinSpeed: 3,
+  powerSlideThrottle: 0.15,
+  slipMinSpeed: 2,
+  maxYawRate: 2.8,
+  lateralAccelLimit: 22,
+  driftYawRate: 2.0,
+  selfAlign: 1.4,
+  yawResponse: 10,
+  driftYawResponse: 4.5,
+  rollingSpeed: 6,
+  reverseSpeed: -0.5,
+  steerInRate: 7,
+  steerOutRate: 11,
+  slideSpeedKeep: 0.93,
+  sidewaysSpeedKeep: 0.65,
+  gripSpeedKeep: 0.97,
+  driftThrust: 0.5,
+  donutThrust: 0.22,
+  donutYawRate: 3.1,
+  boostDrain: 0.3,
+  boostDriftGain: 0.26,
+  boostPassiveGain: 0.025,
+  boostStart: 0.5,
+  boostMinToFire: 0.02,
+  boostMinThrottle: 0.1,
+  driftGainSlip: 0.6,
+  accelSmoothing: 8,
+  gearTopSpeeds: [8.5, 14.5, 20, 26, 32, 47] as readonly number[],
+  downshiftMargin: 2,
+  rpmIdle: 0.2,
+  rpmFloor: 0.28,
+  rpmLowGearShare: 0.55,
+  rpmSpinFloor: 0.72,
+  rpmSpinThrottle: 0.2,
+  rpmLaunch: 0.5,
+  rpmResponse: 9,
+  wheelSpinResponse: 6,
+  spinThrottle: 0.2,
+  damagedPullLoss: 0.25,
+  restClearance: 0.05,
+  spawnLift: 0.1,
+  placeLift: 0.4,
+  lateralEpsilon: 1e-4,
+  gripYawMinSpeed: 1,
+  launchSpeed: 1,
+  groundedUpY: 0.5,
+  stuckUpY: 0.35,
+  bodyFriction: 0.4,
+  bodyRestitution: 0.1,
 } as const;
+
+export const BOOST_FULL = 1;
 
 export const WHEEL_GROUP = (0x0004 << 16) | 0x0001;
 export const PROP_GROUP = (0x0002 << 16) | 0xffff;
+export const CAR_GROUP = (0x0008 << 16) | 0xfffb;
 
 export interface WheelPose {
   steer: number;
@@ -80,80 +151,125 @@ export interface CarState {
   airborne: number;
   upsideDown: number;
   impact: number;
+  sinceLanding: number;
+  yawRate: number;
+  grip: number;
+  drifting: boolean;
+  kick: number;
+  slip: number;
+  boost: number;
+  boosting: boolean;
+  gear: number;
+  rpm: number;
+  wheelSpin: number;
   readonly wheels: readonly WheelPose[];
 }
 
+export interface Racer {
+  health: number;
+  armour: number;
+  readonly loadout: Loadout;
+  wrecked: boolean;
+}
+
 export interface Car {
+  readonly spec: CarSpec;
+  readonly racer: Racer;
   readonly body: RAPIER.RigidBody;
+  readonly collider: RAPIER.Collider;
   readonly vehicle: RAPIER.DynamicRayCastVehicleController;
   readonly state: CarState;
   readonly spawn: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number };
+  readonly asked: { x: number; y: number; z: number };
 }
 
-const WHEELS: readonly (readonly [number, number, boolean])[] = [
-  [CAR.wheelX, CAR.wheelFrontZ, true],
-  [-CAR.wheelX, CAR.wheelFrontZ, true],
-  [CAR.wheelX, CAR.wheelRearZ, false],
-  [-CAR.wheelX, CAR.wheelRearZ, false],
-];
+export const WHEEL_COUNT = 4;
 
-export const restHeight = (): number => -CAR.wheelY + CAR.suspensionRest + CAR.wheelRadius - 0.05;
+function wheelsOf(frame: CarFrame): readonly (readonly [number, number, boolean])[] {
+  return [
+    [frame.wheelX, frame.wheelFrontZ, true],
+    [-frame.wheelX, frame.wheelFrontZ, true],
+    [frame.wheelX, frame.wheelRearZ, false],
+    [-frame.wheelX, frame.wheelRearZ, false],
+  ];
+}
+
+const isFront = (index: number): boolean => index < 2;
+
+export const restHeight = (frame: CarFrame = ROSTER.brawler.frame): number => -CAR.wheelY + CAR.suspensionRest + frame.wheelRadius - CAR.restClearance;
 
 export const yawQuaternion = (yaw: number): RAPIER.Rotation => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
 
-export function createCar(world: RAPIER.World, x: number, z: number, yaw: number): Car {
-  const y = restHeight() + 0.1;
+export function createCar(world: RAPIER.World, x: number, z: number, yaw: number, spec: CarSpec = ROSTER.brawler): Car {
+  const frame = spec.frame;
+  const y = restHeight(frame) + CAR.spawnLift;
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
       .setRotation(yawQuaternion(yaw))
-      .setLinearDamping(CAR.linearDamping)
       .setAngularDamping(CAR.angularDamping)
       .setCanSleep(false)
       .setCcdEnabled(true),
   );
-  const w = CAR.halfWidth * 2, h = CAR.halfHeight * 2, l = CAR.halfLength * 2;
-  const inertia = { x: (CAR.mass / 12) * (h * h + l * l), y: (CAR.mass / 12) * (w * w + l * l), z: (CAR.mass / 12) * (w * w + h * h) };
-  world.createCollider(
-    RAPIER.ColliderDesc.cuboid(CAR.halfWidth, CAR.halfHeight, CAR.halfLength)
-      .setMassProperties(CAR.mass, { x: 0, y: CAR.centreOfMassY, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 })
-      .setFriction(0.4)
-      .setRestitution(0.1),
+  const w = frame.halfWidth * 2, h = frame.halfHeight * 2, l = frame.halfLength * 2;
+  const mass = spec.mass;
+  const inertia = { x: (mass / 12) * (h * h + l * l), y: (mass / 12) * (w * w + l * l), z: (mass / 12) * (w * w + h * h) };
+  const collider = world.createCollider(
+    RAPIER.ColliderDesc.cuboid(frame.halfWidth, frame.halfHeight, frame.halfLength)
+      .setMassProperties(mass, { x: 0, y: CAR.centreOfMassY, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 })
+      .setFriction(CAR.bodyFriction)
+      .setRestitution(CAR.bodyRestitution)
+      .setCollisionGroups(CAR_GROUP)
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),
     body,
   );
   const vehicle = world.createVehicleController(body);
   vehicle.indexUpAxis = 1;
   vehicle.setIndexForwardAxis = 2;
-  WHEELS.forEach(([wx, wz], i) => {
-    vehicle.addWheel({ x: wx, y: CAR.wheelY, z: wz }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, CAR.suspensionRest, CAR.wheelRadius);
+  wheelsOf(frame).forEach(([wx, wz], i) => {
+    vehicle.addWheel({ x: wx, y: CAR.wheelY, z: wz }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, CAR.suspensionRest, frame.wheelRadius);
+    vehicle.setWheelMaxSuspensionForce(i, CAR.maxSuspensionForce * (mass / CAR.mass));
     vehicle.setWheelSuspensionStiffness(i, CAR.stiffness);
     vehicle.setWheelSuspensionCompression(i, CAR.compression);
     vehicle.setWheelSuspensionRelaxation(i, CAR.relaxation);
     vehicle.setWheelMaxSuspensionTravel(i, CAR.suspensionTravel);
-    vehicle.setWheelMaxSuspensionForce(i, CAR.maxSuspensionForce);
-    vehicle.setWheelFrictionSlip(i, CAR.frictionSlip);
-    vehicle.setWheelSideFrictionStiffness(i, CAR.sideStiffness);
+    vehicle.setWheelFrictionSlip(i, 0);
+    vehicle.setWheelSideFrictionStiffness(i, 0);
   });
   const state: CarState = {
     x, y, z, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vz: 0,
-    speed: 0, forwardSpeed: 0, steer: 0, upY: 1, grounded: 0, airborne: 0, upsideDown: 0, impact: 0,
-    wheels: WHEELS.map(() => ({ steer: 0, spin: 0, suspension: CAR.suspensionRest, contact: false })),
+    speed: 0, forwardSpeed: 0, steer: 0, upY: 1, grounded: 0, airborne: 0, upsideDown: 0, impact: 0, sinceLanding: CAR.landingQuietSeconds,
+    yawRate: 0, grip: CAR.gripFull, drifting: false, kick: 0, slip: 0, boost: CAR.boostStart, boosting: false, gear: 0, rpm: CAR.rpmIdle, wheelSpin: 0,
+    wheels: Array.from({ length: WHEEL_COUNT }, () => ({ steer: 0, spin: 0, suspension: CAR.suspensionRest, contact: false })),
   };
-  return { body, vehicle, state, spawn: { x, y, z, yaw } };
+  const racer: Racer = { health: spec.health, armour: spec.armour, loadout: { ...spec.loadout }, wrecked: false };
+  return { spec, racer, body, collider, vehicle, state, spawn: { x, y, z, yaw }, asked: { x: 0, y: 0, z: 0 } };
 }
 
 function forwardOf(rotation: RAPIER.Rotation): { x: number; z: number } {
   const { x, y, z, w } = rotation;
-  return { x: 2 * (x * z + w * y), z: 1 - 2 * (x * x + y * y) };
+  const fx = 2 * (x * z + w * y), fz = 1 - 2 * (x * x + y * y);
+  const length = Math.hypot(fx, fz) || 1;
+  return { x: fx / length, z: fz / length };
+}
+
+function settleModel(state: CarState): void {
+  state.yawRate = 0;
+  state.steer = 0;
+  state.kick = 0;
+  state.grip = CAR.gripFull;
+  state.drifting = false;
+  state.slip = 0;
+  state.upsideDown = 0;
+  state.airborne = 0;
 }
 
 export function placeCar(car: Car, x: number, z: number, yaw: number): void {
-  car.body.setTranslation({ x, y: restHeight() + 0.4, z }, true);
+  car.body.setTranslation({ x, y: restHeight(car.spec.frame) + CAR.placeLift, z }, true);
   car.body.setRotation(yawQuaternion(yaw), true);
   car.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   car.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  car.state.upsideDown = 0;
-  car.state.airborne = 0;
+  settleModel(car.state);
 }
 
 export function rightCar(car: Car): void {
@@ -163,47 +279,164 @@ export function rightCar(car: Car): void {
   car.body.setTranslation({ x: position.x, y: position.y + CAR.uprightLift, z: position.z }, true);
   car.body.setRotation(yawQuaternion(Math.atan2(forward.x, forward.z)), true);
   car.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  car.state.upsideDown = 0;
+  settleModel(car.state);
+}
+
+export function gearFor(forwardSpeed: number, current: number): number {
+  const tops = CAR.gearTopSpeeds;
+  const speed = Math.abs(forwardSpeed);
+  let gear = clamp(current, 0, tops.length - 1);
+  while (gear < tops.length - 1 && speed > (tops[gear] ?? 0)) gear++;
+  while (gear > 0 && speed < (tops[gear - 1] ?? 0) - CAR.downshiftMargin) gear--;
+  return gear;
+}
+
+function rpmFor(forwardSpeed: number, gear: number): number {
+  const tops = CAR.gearTopSpeeds;
+  const low = gear === 0 ? 0 : (tops[gear - 1] ?? 0) * CAR.rpmLowGearShare;
+  const high = tops[gear] ?? CAR.boostTopSpeed;
+  return clamp(CAR.rpmFloor + (1 - CAR.rpmFloor) * (Math.abs(forwardSpeed) - low) / (high - low), CAR.rpmIdle, 1);
+}
+
+export interface Tuning {
+  readonly topSpeed: number;
+  readonly pull: number;
+  readonly grip: number;
+}
+
+export const STOCK: Tuning = { topSpeed: CAR.topSpeed, pull: 1, grip: 1 };
+
+export function tuningOf(spec: CarSpec, pullScale = 1): Tuning {
+  return { topSpeed: spec.topSpeed, pull: spec.pull * pullScale, grip: spec.grip };
+}
+
+export function driveAcceleration(input: CarInput, forwardSpeed: number, boosting: boolean, thrust: number, dt: number, tuning: Tuning = STOCK): number {
+  let next = forwardSpeed;
+  if (input.throttle > 0) {
+    if (next < CAR.reverseSpeed) next = Math.min(0, next + CAR.brakeDecel * input.throttle * dt);
+    else {
+      const top = tuning.topSpeed * (boosting ? CAR.boostTopSpeed / CAR.topSpeed : 1);
+      const pull = (CAR.engineAccel + (boosting ? CAR.boostAccel : 0)) * tuning.pull;
+      next += input.throttle * pull * thrust * Math.max(0, 1 - (Math.max(next, 0) / top) ** 2) * dt;
+    }
+  }
+  if (input.brake > 0) {
+    if (next > -CAR.reverseSpeed) next = Math.max(0, next - CAR.brakeDecel * input.brake * dt);
+    else next -= input.brake * CAR.reverseAccel * Math.max(0, 1 - (Math.abs(Math.min(next, 0)) / CAR.reverseTopSpeed) ** 2) * dt;
+  }
+  if (input.throttle === 0 && input.brake === 0) next -= Math.sign(next) * Math.min(CAR.engineBrake * dt, Math.abs(next));
+  if (input.handbrake) next -= Math.sign(next) * Math.min(CAR.handbrakeDecel * dt, Math.abs(next));
+  return next;
+}
+
+export interface PlanarMotion {
+  readonly vx: number;
+  readonly vz: number;
+  readonly yaw: number;
+  readonly yawRate: number;
+}
+
+export function stepHandling(state: CarState, motion: PlanarMotion, input: CarInput, dt: number, tuning: Tuning = STOCK): PlanarMotion {
+  const fx = Math.sin(motion.yaw), fz = Math.cos(motion.yaw);
+  const lx = fz, lz = -fx;
+  let forward = motion.vx * fx + motion.vz * fz;
+  let lateral = motion.vx * lx + motion.vz * lz;
+  const speed = Math.hypot(forward, lateral);
+
+  state.steer = damp(state.steer, input.steer, Math.abs(input.steer) > Math.abs(state.steer) ? CAR.steerInRate : CAR.steerOutRate, dt);
+
+  const slip = speed > CAR.slipMinSpeed ? Math.atan2(lateral, Math.abs(forward)) : 0;
+  const powerOver = input.throttle > CAR.powerOverThrottle && Math.abs(state.steer) > CAR.powerOverSteer && speed > CAR.powerOverMinSpeed && speed < CAR.powerOverMaxSpeed;
+  const brakeFlick = input.brake > CAR.brakeFlickBrake && Math.abs(state.steer) > CAR.brakeFlickSteer && speed > CAR.brakeFlickMinSpeed;
+  const pushing = input.throttle > CAR.kickThrottle && Math.abs(state.steer) > CAR.kickSteer && speed > CAR.kickMinSpeed;
+  state.kick = pushing ? state.kick + dt : 0;
+  const provoked = powerOver || brakeFlick || state.kick > CAR.kickSeconds || (input.handbrake && speed > CAR.driftMinSpeed);
+  if (!state.drifting) state.drifting = provoked || (speed > CAR.driftMinSpeed && Math.abs(slip) > CAR.driftEnterSlip);
+  else if (speed < CAR.driftExitSpeed || (!provoked && Math.abs(slip) < CAR.driftExitSlip)) state.drifting = false;
+
+  let gripTarget: number = CAR.gripFull;
+  if (input.handbrake && speed > CAR.handbrakeMinSpeed) gripTarget = CAR.gripHandbrake;
+  else if (state.drifting) gripTarget = input.throttle > CAR.powerSlideThrottle ? CAR.gripPowerSlide : CAR.gripCoastSlide;
+  state.grip = damp(state.grip, gripTarget, gripTarget < state.grip ? CAR.gripLossRate : CAR.gripRecoveryRate, dt);
+  const traction = clamp((state.grip - CAR.gripHandbrake) / (CAR.gripFull - CAR.gripHandbrake), 0, 1);
+
+  const boosting = input.boost && input.throttle > CAR.boostMinThrottle && state.boost > (state.boosting ? 0 : CAR.boostMinToFire);
+  const thrust = powerOver ? CAR.donutThrust : state.drifting ? CAR.driftThrust : 1;
+  forward = driveAcceleration(input, forward, boosting, thrust, dt, tuning);
+
+  const beforeGrip = Math.hypot(forward, lateral);
+  lateral *= Math.exp(-state.grip * tuning.grip * dt);
+  const afterGrip = Math.hypot(forward, lateral);
+  if (afterGrip > CAR.lateralEpsilon) {
+    const keep = lerp(CAR.slideSpeedKeep, CAR.gripSpeedKeep, traction) * (CAR.sidewaysSpeedKeep + (1 - CAR.sidewaysSpeedKeep) * Math.abs(Math.cos(slip)));
+    const scale = (afterGrip + (beforeGrip - afterGrip) * keep) / afterGrip;
+    forward *= scale;
+    lateral *= scale;
+  }
+  const dragScale = Math.exp(-CAR.drag * dt);
+  forward *= dragScale;
+  lateral *= dragScale;
+
+  const direction = forward < CAR.reverseSpeed ? -1 : 1;
+  const rolling = clamp(speed / CAR.rollingSpeed, 0, 1);
+  const gripYaw = Math.min(CAR.maxYawRate, (CAR.lateralAccelLimit * tuning.grip) / Math.max(speed, CAR.gripYawMinSpeed));
+  const slideYaw = powerOver ? CAR.donutYawRate : CAR.driftYawRate;
+  let yawTarget = state.steer * lerp(slideYaw, gripYaw, traction) * rolling * direction;
+  if (forward > 0 && !powerOver) yawTarget += slip * CAR.selfAlign * (1 - traction);
+  const yawRate = damp(motion.yawRate, yawTarget, lerp(CAR.driftYawResponse, CAR.yawResponse, traction), dt);
+
+  state.boosting = boosting;
+  if (boosting) state.boost = Math.max(0, state.boost - CAR.boostDrain * dt);
+  else {
+    const earning = state.drifting && speed > CAR.driftMinSpeed ? CAR.boostDriftGain * clamp(Math.abs(slip) / CAR.driftGainSlip, 0, 1) : 0;
+    state.boost = Math.min(BOOST_FULL, state.boost + (CAR.boostPassiveGain + earning) * dt);
+  }
+
+  state.gear = gearFor(forward, state.gear);
+  const spinning = state.drifting && input.throttle > CAR.spinThrottle;
+  let rpmTarget = rpmFor(forward, state.gear);
+  if (spinning) rpmTarget = Math.max(rpmTarget, CAR.rpmSpinFloor + CAR.rpmSpinThrottle * input.throttle);
+  if (speed < CAR.launchSpeed && input.throttle > 0) rpmTarget = Math.max(rpmTarget, CAR.rpmLaunch);
+  state.rpm = damp(state.rpm, rpmTarget, CAR.rpmResponse, dt);
+  state.wheelSpin = damp(state.wheelSpin, spinning ? 1 : 0, CAR.wheelSpinResponse, dt);
+
+  return { vx: fx * forward + lx * lateral, vz: fz * forward + lz * lateral, yaw: motion.yaw, yawRate };
+}
+
+export function damagePullScale(racer: Racer, spec: CarSpec): number {
+  return 1 - CAR.damagedPullLoss * (1 - clamp(racer.health / spec.health, 0, 1));
 }
 
 export function driveCar(car: Car, input: CarInput, dt: number): void {
   const { body, vehicle, state } = car;
   const velocity = body.linvel();
-  const rotation = body.rotation();
-  const forward = forwardOf(rotation);
-  const forwardSpeed = velocity.x * forward.x + velocity.z * forward.z;
-  const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+  const spin = body.angvel();
+  const forward = forwardOf(body.rotation());
+  const yaw = Math.atan2(forward.x, forward.z);
+  const grounded = state.grounded >= CAR.minGroundedWheels && state.upY > CAR.groundedUpY;
 
-  const steerLimit = lerp(CAR.maxSteer, CAR.steerAtTopSpeed, smoothstep(0, CAR.topSpeed, Math.abs(forwardSpeed)));
-  const wanted = clamp(input.steer, -1, 1) * steerLimit;
-  const rate = Math.abs(wanted) < Math.abs(state.steer) ? CAR.steerReturnRate : CAR.steerRate;
-  state.steer += clamp(wanted - state.steer, -rate * dt, rate * dt);
-
-  let engine = 0;
-  let brake = CAR.rollingBrake * (input.throttle === 0 && input.brake === 0 ? 1 : 0);
-  if (input.throttle > 0) {
-    if (forwardSpeed < -1) brake = CAR.brakeForce * input.throttle;
-    else engine = CAR.engineForce * input.throttle * (1 - smoothstep(CAR.topSpeed * 0.85, CAR.topSpeed, forwardSpeed));
+  if (grounded) {
+    const next = stepHandling(state, { vx: velocity.x, vz: velocity.z, yaw, yawRate: spin.y }, input, dt, tuningOf(car.spec, damagePullScale(car.racer, car.spec)));
+    body.setLinvel({ x: next.vx, y: velocity.y, z: next.vz }, true);
+    body.setAngvel({ x: spin.x, y: next.yawRate, z: spin.z }, true);
+    car.asked.x = next.vx;
+    car.asked.z = next.vz;
+  } else {
+    state.boosting = false;
+    state.drifting = false;
+    state.grip = CAR.gripFull;
+    state.steer = damp(state.steer, input.steer, CAR.steerInRate, dt);
+    car.asked.x = velocity.x;
+    car.asked.z = velocity.z;
   }
-  if (input.brake > 0) {
-    if (forwardSpeed > 1) brake = CAR.brakeForce * input.brake;
-    else engine = -CAR.reverseForce * input.brake * (1 - smoothstep(CAR.reverseTopSpeed * 0.8, CAR.reverseTopSpeed, -forwardSpeed));
-  }
+  car.asked.y = velocity.y;
 
-  for (let i = 0; i < WHEELS.length; i++) {
-    const front = WHEELS[i]?.[2] ?? false;
-    vehicle.setWheelSteering(i, front ? state.steer : 0);
-    vehicle.setWheelEngineForce(i, engine / WHEELS.length * (front ? 0.8 : 1.2));
-    const rearHandbrake = input.handbrake && !front;
-    vehicle.setWheelBrake(i, rearHandbrake ? CAR.handbrakeForce : brake);
-    vehicle.setWheelFrictionSlip(i, rearHandbrake ? CAR.handbrakeFrictionSlip : CAR.frictionSlip);
-    vehicle.setWheelSideFrictionStiffness(i, rearHandbrake ? CAR.handbrakeSideStiffness : CAR.sideStiffness);
+  for (let i = 0; i < WHEEL_COUNT; i++) {
+    vehicle.setWheelSteering(i, isFront(i) ? state.steer * CAR.wheelSteerAngle : 0);
+    vehicle.setWheelEngineForce(i, 0);
+    vehicle.setWheelBrake(i, 0);
   }
-
-  const grounded = state.grounded;
-  body.setAngularDamping(grounded === 0 ? CAR.airAngularDamping : CAR.angularDamping);
-  body.resetForces(true);
-  if (grounded > 0) body.addForce({ x: 0, y: -CAR.downforcePerSpeedSq * speed * speed * (grounded / WHEELS.length), z: 0 }, true);
+  body.setAngularDamping(state.grounded === 0 ? CAR.airAngularDamping : CAR.angularDamping);
   vehicle.updateVehicle(dt, undefined, WHEEL_GROUP);
 }
 
@@ -213,7 +446,6 @@ export function readCar(car: Car, dt: number): void {
   const rotation = body.rotation();
   const velocity = body.linvel();
   const forward = forwardOf(rotation);
-  const previousSpeed = state.speed;
   state.x = position.x;
   state.y = position.y;
   state.z = position.z;
@@ -225,8 +457,11 @@ export function readCar(car: Car, dt: number): void {
   state.vz = velocity.z;
   state.speed = Math.hypot(velocity.x, velocity.z);
   state.forwardSpeed = velocity.x * forward.x + velocity.z * forward.z;
+  state.slip = state.speed > CAR.slipMinSpeed ? Math.atan2(velocity.x * forward.z - velocity.z * forward.x, Math.abs(state.forwardSpeed)) : 0;
+  state.yawRate = body.angvel().y;
   state.upY = 1 - 2 * (rotation.x * rotation.x + rotation.z * rotation.z);
-  state.impact = Math.max(0, (previousSpeed - state.speed) / dt - CAR.impactThreshold);
+  const lost = Math.hypot(car.asked.x - velocity.x, car.asked.z - velocity.z);
+  const wasAirborne = state.airborne > 0;
   let grounded = 0;
   state.wheels.forEach((wheel, i) => {
     wheel.steer = vehicle.wheelSteering(i) ?? 0;
@@ -236,8 +471,10 @@ export function readCar(car: Car, dt: number): void {
     if (wheel.contact) grounded += 1;
   });
   state.grounded = grounded;
+  state.sinceLanding = wasAirborne && grounded > 0 ? 0 : state.sinceLanding + dt;
+  state.impact = state.sinceLanding < CAR.landingQuietSeconds ? 0 : Math.max(0, lost / dt - CAR.impactThreshold);
   state.airborne = grounded === 0 ? state.airborne + dt : 0;
-  const stuck = state.upY < 0.35 && state.speed < CAR.uprightMaxSpeed;
+  const stuck = state.upY < CAR.stuckUpY && state.speed < CAR.uprightMaxSpeed;
   state.upsideDown = stuck ? state.upsideDown + dt : 0;
   if (state.upsideDown > CAR.uprightSeconds) rightCar(car);
 }

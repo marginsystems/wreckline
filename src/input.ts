@@ -48,6 +48,7 @@ export function createControls(target: Window): Controls {
         brake: Math.max(down('KeyS', 'ArrowDown') ? 1 : 0, button(6)),
         steer: Math.max(-1, Math.min(1, keySteer + stick)),
         handbrake: down('Space') || button(2) > 0.5,
+        boost: down('ShiftLeft', 'ShiftRight') || button(1) > 0.5 || button(5) > 0.5,
       };
     },
     consume(code) {

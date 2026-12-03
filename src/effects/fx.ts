@@ -1,5 +1,6 @@
 import { CAR, type CarInput, type CarState } from '../../sim/car.ts';
 import type { PropKind } from '../../sim/props.ts';
+import { ROSTER, type CarFrame } from '../../sim/roster.ts';
 import { smoothstep } from '../../sim/math.ts';
 
 export const FX = {
@@ -173,11 +174,24 @@ export function emitSmash(fx: FxState, kind: PropKind, at: Point, car: Pick<CarS
       FX.debrisMax,
     );
   }
+  emitDust(fx, at, random);
+  emitStar(fx, at, random);
+}
+
+export function emitDust(fx: FxState, at: Point, random: Random): void {
   for (let i = 0; i < FX.dustCount; i++) {
     const angle = random() * Math.PI * 2;
     push(fx.puffs, { x: at.x + Math.cos(angle) * FX.dustSpread * random(), y: Math.max(0, at.y - FX.dustSink), z: at.z + Math.sin(angle) * FX.dustSpread * random(), vx: Math.cos(angle) * FX.dustDrift, vz: Math.sin(angle) * FX.dustDrift, age: -i * FX.dustStagger }, FX.dustMax);
   }
+}
+
+export function emitStar(fx: FxState, at: Point, random: Random): void {
   push(fx.stars, { x: at.x, y: at.y + FX.starLift, z: at.z, turn: random() * Math.PI, age: 0 }, FX.starMax);
+}
+
+export function emitBump(fx: FxState, at: Point, random: Random): void {
+  emitDust(fx, at, random);
+  emitStar(fx, at, random);
 }
 
 export function stepFx(fx: FxState, dt: number, floorAt: (x: number, z: number) => number): void {
@@ -242,7 +256,7 @@ export function skidStrength(car: Pick<CarState, 'speed' | 'forwardSpeed' | 'gro
   return Math.max(slip, handbrake);
 }
 
-export function rearWheels(car: Pick<CarState, 'x' | 'y' | 'z' | 'qx' | 'qy' | 'qz' | 'qw'>): [Point, Point] {
+export function rearWheels(car: Pick<CarState, 'x' | 'y' | 'z' | 'qx' | 'qy' | 'qz' | 'qw'>, frame: Pick<CarFrame, 'wheelX' | 'wheelRearZ' | 'wheelRadius'> = ROSTER.brawler.frame): [Point, Point] {
   const { qx, qy, qz, qw } = car;
   const rotate = (lx: number, ly: number, lz: number): Point => {
     const ix = qw * lx + qy * lz - qz * ly;
@@ -255,8 +269,8 @@ export function rearWheels(car: Pick<CarState, 'x' | 'y' | 'z' | 'qx' | 'qy' | '
       z: car.z + iz * qw + iw * -qz + ix * -qy - iy * -qx,
     };
   };
-  const down = CAR.wheelY - CAR.suspensionRest - CAR.wheelRadius;
-  return [rotate(CAR.wheelX, down, CAR.wheelRearZ), rotate(-CAR.wheelX, down, CAR.wheelRearZ)];
+  const down = CAR.wheelY - CAR.suspensionRest - frame.wheelRadius;
+  return [rotate(frame.wheelX, down, frame.wheelRearZ), rotate(-frame.wheelX, down, frame.wheelRearZ)];
 }
 
 export function trackSkids(fx: FxState, wheels: readonly [Point, Point], strength: number, floorAt: (x: number, z: number) => number): void {

@@ -1,6 +1,6 @@
 # Wreckline
 
-An arcade wrecking game in the browser, on Three.js, Rapier and TypeScript. You drive a spiked car through a cel-shaded, comic-book town against the clock. Everything you knock over scores points and buys back a little time. Chain wrecks for a multiplier, launch off ramps for air bonuses, and keep going until the clock hits zero.
+An arcade car-combat game in the browser, on Three.js, Rapier and TypeScript. Six cars line up on a grid in a cel-shaded, comic-book town; at GO everyone goes hunting. Ram the rivals, wreck them, and be the last car running before the clock hits zero. There is no shooting: your car is the weapon.
 
 Open source under the MIT licence. Everything in this repository is made for the game: the town, the car and the props are built in code, and the textures are drawn on canvases at load.
 
@@ -36,6 +36,7 @@ Then open http://localhost:5191.
 | S or ↓ | Brake, then reverse |
 | A D or ← → | Steer |
 | Space | Handbrake (slides the rear) |
+| Shift | Nitro: fills while you drift, burns for a burst of speed |
 | R | Flip the car back over |
 | Enter | Start, or start again |
 | M | Sound on or off |
@@ -44,13 +45,16 @@ A gamepad works too: triggers drive and brake, the left stick steers, X is the h
 
 ## How a round works
 
-- The clock starts at 60 seconds after a 3, 2, 1 countdown.
-- Every prop you knock over scores points and adds time: a cone is worth a little, a lamp post more, a parked car the most.
-- Wrecks within 3 seconds of each other build a combo, up to ×8. The combo multiplies points, not time.
-- Landing after more than 0.6 seconds in the air scores an air bonus.
-- When the clock runs out the round ends and your best score is kept in the browser.
+- You and five rivals start on a grid. A flag starter at the side of the road raises the chequered flag through the 3, 2, 1 countdown and sweeps it on go. The clock starts at 75 seconds.
+- Each rival drives a different made-up car: the light Hornet, the armoured Brick van, the Bruiser pickup with a big front ram, the Stinger coupe with side blades, and the long Sledge. They pick a target (often you, sometimes each other), lead it, route around blocks along the roads, back out when stuck, and use the handbrake and nitro.
+- When two race cars touch, each damages the other. Damage grows with how hard the hit is and with who drove into whom, is multiplied by the weapon on the part of the attacker that made contact (front ram, side blades or rear spikes), and is divided by the victim's armour. A car at zero health is wrecked and stays where it stopped.
+- Pedestrians walk the footpaths, cross at corners and run from cars heading their way. Knocking one over scores points and adds time; rivals knock them over too, but only your hits count.
+- Only race damage and pedestrians score: points for every point of damage you deal, a big bonus for each car you wreck, points for each pedestrian you bowl over, and time added for all three. Props and parked cars still smash and fly, but they score nothing.
+- Pickups float over roads, plazas, car parks and parks, and come back 18 seconds after someone takes one. Repair restores health, Armour cuts the damage you take, Ram, Blades and Spikes raise your front, side or rear weapon a level (up to 3), Nitro fills the boost bar, and +Time adds 8 seconds. Rivals take them too: a badly hurt rival goes for repairs and armour. Pickups never score points.
+- Hits within 3 seconds of each other build a combo, up to ×8. The combo multiplies points, not time.
+- Wreck every rival to win. The round is lost when your car is wrecked or the clock runs out. Your best score is kept in the browser.
 
-Every wreck pops a comic starburst, throws debris in the prop's colours and kicks up dust. Sliding or pulling the handbrake leaves skid marks on the road for the rest of the round.
+Every smash pops a comic starburst, throws debris in the prop's colours and kicks up dust. Sliding or pulling the handbrake leaves skid marks on the road for the rest of the round.
 
 ## Sound
 
@@ -69,12 +73,17 @@ Without a name it generates every missing file. `--force` replaces files that ex
 ## How the code is laid out
 
 - `sim/` is the game itself, with no Three.js and no DOM, so it runs and is tested in Node:
-  - `round.ts`: the clock, scoring, combos and air bonuses.
+  - `round.ts`: the clock, scoring from race damage and wrecks, combos, and how a round ends.
+  - `roster.ts`: the six cars (size, mass, speed, grip, health, armour, weapons).
+  - `damage.ts`: the contact damage rule (zones, weapons, armour, who hit whom).
+  - `rivals.ts`: the rival drivers.
+  - `pickups.ts`: where pickups sit, who takes them, and what each one does to a car.
+  - `pedestrians.ts`: the crowd: walking the footpaths, crossing, fleeing cars, getting knocked over and coming back.
   - `town.ts`: the town layout, built from a seed (blocks of buildings, two parks, two car parks, a plaza with ramps, props along every sidewalk).
-  - `props.ts`: what each prop is made of, weighs and is worth.
-  - `car.ts`: the car on Rapier's raycast vehicle, with arcade assists (downforce, speed-sensitive steering, a handbrake that loosens the rear, and righting itself when stuck on its roof).
-  - `arena.ts`: the physics world, and which props count as wrecked.
-- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
+  - `props.ts`: what each prop is made of and weighs.
+  - `car.ts`: the handling, ported from Rainline's drift model (grip that breaks into a slide, power slides, handbrake turns, brake flicks, and a nitro bar that fills while you drift). Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
+  - `arena.ts`: the physics world, the start grid, car-to-car contact damage, and which props count as knocked over.
+- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons, the crowd, the flag starter and the pickups), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
 - `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
 
 ```bash
@@ -87,12 +96,12 @@ npm run typecheck
 
 ## Roadmap
 
-1. **Drive and clock** (this): one town, one car, props to smash, the timer and scoring.
-2. **Car-on-car combat**: damage by impact speed and angle, car health, wrecking.
-3. **Rival cars**: four to six AI opponents that hunt, ram and flee.
-4. **Pedestrians**: crowds on the sidewalks that scatter, and score when hit.
+1. **Drive and clock**: one town, one car, props to smash, the timer. Done.
+2. **Car-on-car combat**: damage by impact and weapon zone, car health, wrecking. Done.
+3. **Rival cars**: five AI opponents that hunt and ram. Done.
+4. **Pedestrians**: crowds on the sidewalks that scatter, and score when hit. Done.
 5. **Car select**: fast and fragile, balanced, slow and heavy; upgrades between rounds.
-6. **Power-ups**: barrels with an electric shock pulse, nitro, mines, extra time and more.
+6. **Power-ups**: repair, armour, weapon upgrades, nitro and extra time. Done.
 7. **More arenas**: an industrial yard and a stadium bowl.
 8. **Polish**: sound, deforming car bodies, touch controls and a leaderboard.
 

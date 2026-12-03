@@ -1,19 +1,22 @@
-import { PROPS, type PropKind } from './props.ts';
-
 export const ROUND = {
   countdownSeconds: 3,
-  startSeconds: 60,
+  startSeconds: 75,
   comboWindow: 3,
   maxMultiplier: 8,
-  airMinSeconds: 0.6,
-  airPointsPerSecond: 250,
-  airTimePerSecond: 1.5,
+  pointsPerDamage: 12,
+  secondsPerDamage: 0.12,
+  wreckPoints: 1500,
+  wreckSeconds: 12,
+  pedestrianPoints: 250,
+  pedestrianSeconds: 2,
   lowTimeSeconds: 10,
 } as const;
 
 export type RoundPhase = 'ready' | 'countdown' | 'running' | 'over';
 
-export type AwardSource = { readonly type: 'smash'; readonly kind: PropKind } | { readonly type: 'air'; readonly seconds: number };
+export type Outcome = 'won' | 'wrecked' | 'time';
+
+export type AwardSource = { readonly type: 'damage'; readonly victim: string } | { readonly type: 'wreck'; readonly victim: string } | { readonly type: 'pedestrian' };
 
 export interface Award {
   readonly source: AwardSource;
@@ -31,12 +34,15 @@ export interface RoundState {
   score: number;
   combo: number;
   comboTimer: number;
-  smashed: number;
   bestCombo: number;
+  damageDealt: number;
+  wrecks: number;
+  pedestrians: number;
+  outcome: Outcome | null;
 }
 
 export function createRound(): RoundState {
-  return { phase: 'ready', countdown: ROUND.countdownSeconds, timeLeft: ROUND.startSeconds, elapsed: 0, score: 0, combo: 0, comboTimer: 0, smashed: 0, bestCombo: 0 };
+  return { phase: 'ready', countdown: ROUND.countdownSeconds, timeLeft: ROUND.startSeconds, elapsed: 0, score: 0, combo: 0, comboTimer: 0, bestCombo: 0, damageDealt: 0, wrecks: 0, pedestrians: 0, outcome: null };
 }
 
 export function startCountdown(round: RoundState): void {
@@ -57,7 +63,23 @@ export function stepRound(round: RoundState, dt: number): void {
   round.timeLeft = Math.max(0, round.timeLeft - dt);
   round.comboTimer = Math.max(0, round.comboTimer - dt);
   if (round.comboTimer === 0) round.combo = 0;
-  if (round.timeLeft === 0) round.phase = 'over';
+}
+
+export function endRound(round: RoundState, outcome: Outcome): void {
+  if (round.phase !== 'running') return;
+  round.phase = 'over';
+  round.outcome = outcome;
+}
+
+export interface Standing {
+  readonly playerWrecked: boolean;
+  readonly rivalsLeft: number;
+}
+
+export function judgeRound(round: RoundState, standing: Standing): void {
+  if (standing.playerWrecked) endRound(round, 'wrecked');
+  else if (standing.rivalsLeft === 0) endRound(round, 'won');
+  else if (round.timeLeft === 0) endRound(round, 'time');
 }
 
 export const multiplierFor = (combo: number): number => Math.min(ROUND.maxMultiplier, Math.max(1, combo));
@@ -74,17 +96,29 @@ function grant(round: RoundState, source: AwardSource, label: string, basePoints
   return { source, label, points, seconds, multiplier };
 }
 
-export function awardSmash(round: RoundState, kind: PropKind): Award | null {
-  const spec = PROPS[kind];
-  const award = grant(round, { type: 'smash', kind }, spec.label, spec.points, spec.seconds);
-  if (award) round.smashed += 1;
+export function awardDamage(round: RoundState, victim: string, damage: number): Award | null {
+  if (damage <= 0) return null;
+  const award = grant(round, { type: 'damage', victim }, victim, damage * ROUND.pointsPerDamage, damage * ROUND.secondsPerDamage);
+  if (award) round.damageDealt += damage;
   return award;
 }
 
-export function awardAir(round: RoundState, seconds: number): Award | null {
-  if (seconds < ROUND.airMinSeconds) return null;
-  const tenths = Math.round(seconds * 10) / 10;
-  return grant(round, { type: 'air', seconds: tenths }, 'Air', seconds * ROUND.airPointsPerSecond, Math.round(seconds * ROUND.airTimePerSecond * 10) / 10);
+export function awardWreck(round: RoundState, victim: string): Award | null {
+  const award = grant(round, { type: 'wreck', victim }, `Wrecked ${victim}`, ROUND.wreckPoints, ROUND.wreckSeconds);
+  if (award) round.wrecks += 1;
+  return award;
+}
+
+export function awardPedestrian(round: RoundState): Award | null {
+  const award = grant(round, { type: 'pedestrian' }, 'Bowled over', ROUND.pedestrianPoints, ROUND.pedestrianSeconds);
+  if (award) round.pedestrians += 1;
+  return award;
+}
+
+export function addTime(round: RoundState, seconds: number): boolean {
+  if (round.phase !== 'running') return false;
+  round.timeLeft += seconds;
+  return true;
 }
 
 export const isLowTime = (round: RoundState): boolean => round.phase === 'running' && round.timeLeft <= ROUND.lowTimeSeconds;

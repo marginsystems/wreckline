@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { createArena, disposeArena, initPhysics, stepArena, type Arena, type SmashHit } from './arena.ts';
-import { IDLE_INPUT, type CarInput } from './car.ts';
+import { ARENA, createArena, disposeArena, gridArea, gridSlots, initPhysics, startAreas, starterSpot, stepArena, type Arena, type CarHit, type SmashHit } from './arena.ts';
+import { IDLE_INPUT, placeCar, type CarInput } from './car.ts';
+import { RIVAL_KINDS, ROSTER } from './roster.ts';
+import { insideRect } from './town.ts';
 import type { PropKind } from './props.ts';
 import { buildTown, type PropPlacement, type Ramp, type Town } from './town.ts';
 
@@ -24,7 +26,7 @@ function drive(arena: Arena, seconds: number, input: CarInput): { smashed: PropK
   return { smashed, hits, air };
 }
 
-const FLOOR_IT: CarInput = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+const FLOOR_IT: CarInput = { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false };
 
 test('the car settles on its wheels and stays put', () => {
   const arena = createArena(strip());
@@ -82,4 +84,83 @@ test('the real town builds into a physics world', () => {
   const { smashed } = drive(arena, 1, IDLE_INPUT);
   assert.deepEqual(smashed, []);
   disposeArena(arena);
+});
+
+const LINEUP = [ROSTER.brawler, ...RIVAL_KINDS.map((kind) => ROSTER[kind])];
+
+test('six cars line up in two columns behind the spawn without touching', () => {
+  const spawn = { x: 10, z: -20, yaw: 0 };
+  const slots = gridSlots(spawn, LINEUP.length);
+  const area = gridArea(spawn, LINEUP.length);
+  assert.equal(new Set(slots.map((slot) => slot.x.toFixed(2))).size, 2);
+  for (const [i, slot] of slots.entries()) {
+    assert.ok(slot.z <= spawn.z);
+    assert.ok(insideRect(area, slot.x, slot.z));
+    for (const other of slots.slice(i + 1)) assert.ok(Math.hypot(other.x - slot.x, other.z - slot.z) > 5);
+  }
+  const arena = createArena(strip(), LINEUP);
+  drive(arena, 1, IDLE_INPUT);
+  assert.equal(arena.cars.length, LINEUP.length);
+  assert.ok(arena.cars.every((car) => car.racer.health === car.spec.health && car.state.grounded === 4));
+  disposeArena(arena);
+});
+
+function ram(speed: number): { hits: CarHit[]; arena: Arena } {
+  const arena = createArena(strip(), [ROSTER.brawler, ROSTER.hornet]);
+  const [attacker, victim] = arena.cars;
+  if (!attacker || !victim) throw new Error('two cars expected');
+  placeCar(attacker, 0, 0, 0);
+  placeCar(victim, 0, 14, Math.PI / 2);
+  drive(arena, 0.5, IDLE_INPUT);
+  attacker.body.setLinvel({ x: 0, y: 0, z: speed }, true);
+  const hits: CarHit[] = [];
+  for (let i = 0; i < 120; i++) hits.push(...stepArena(arena, [IDLE_INPUT, IDLE_INPUT]).carHits);
+  return { hits, arena };
+}
+
+test('a nose hit into a side wounds the victim far more than the attacker', () => {
+  const { hits, arena } = ram(16);
+  const dealt = hits.filter((hit) => hit.attacker === 0).reduce((sum, hit) => sum + hit.damage, 0);
+  const taken = hits.filter((hit) => hit.victim === 0).reduce((sum, hit) => sum + hit.damage, 0);
+  assert.ok(dealt > 20, `dealt ${dealt}`);
+  assert.ok(taken < dealt / 3, `took ${taken}`);
+  assert.equal(hits.find((hit) => hit.attacker === 0)?.zone, 'front');
+  assert.ok((arena.cars[1]?.racer.health ?? 0) < ROSTER.hornet.health - 20);
+  disposeArena(arena);
+});
+
+test('a gentle nudge does no damage, and a car with no health left is wrecked', () => {
+  const nudge = ram(2.5);
+  assert.deepEqual(nudge.hits, []);
+  disposeArena(nudge.arena);
+  const { arena } = ram(4);
+  const victim = arena.cars[1];
+  if (!victim) throw new Error('victim expected');
+  victim.racer.health = 1;
+  const attacker = arena.cars[0];
+  if (!attacker) throw new Error('attacker expected');
+  placeCar(attacker, 0, 0, 0);
+  placeCar(victim, 0, 14, Math.PI / 2);
+  drive(arena, 0.5, IDLE_INPUT);
+  attacker.body.setLinvel({ x: 0, y: 0, z: 16 }, true);
+  const hits: CarHit[] = [];
+  for (let i = 0; i < 120; i++) hits.push(...stepArena(arena, [IDLE_INPUT, IDLE_INPUT]).carHits);
+  assert.ok(hits.some((hit) => hit.victim === 1 && hit.wrecked));
+  assert.equal(victim.racer.wrecked, true);
+  assert.equal(victim.racer.health, 0);
+  disposeArena(arena);
+});
+
+test('the flag starter stands ahead of the front row, clear of every car, facing the grid', () => {
+  const town = buildTown();
+  const spot = starterSpot(town.spawn);
+  const slots = gridSlots(town.spawn, 6);
+  const forward = { x: Math.sin(town.spawn.yaw), z: Math.cos(town.spawn.yaw) };
+  const ahead = (spot.x - town.spawn.x) * forward.x + (spot.z - town.spawn.z) * forward.z;
+  assert.ok(Math.abs(ahead - ARENA.starterAhead) < 1e-9);
+  for (const slot of slots) assert.ok(Math.hypot(slot.x - spot.x, slot.z - spot.z) > 4);
+  assert.ok(Math.abs(Math.cos(spot.yaw - town.spawn.yaw) + 1) < 1e-9);
+  const areas = startAreas(town.spawn, 6);
+  assert.ok(areas.some((area) => insideRect(area, spot.x, spot.z)));
+  for (const slot of slots) assert.ok(areas.some((area) => insideRect(area, slot.x, slot.z)));
 });
