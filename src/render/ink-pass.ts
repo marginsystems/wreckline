@@ -1,5 +1,19 @@
 import * as THREE from 'three';
 
+export interface ShadowRefresh {
+  autoUpdate: boolean;
+}
+
+export function withoutShadowRefresh(shadows: ShadowRefresh, draw: () => void): void {
+  const live = shadows.autoUpdate;
+  shadows.autoUpdate = false;
+  try {
+    draw();
+  } finally {
+    shadows.autoUpdate = live;
+  }
+}
+
 export const INK = {
   colour: 0x17110d,
   thicknessPixels: 1.6,
@@ -133,7 +147,7 @@ export class InkPass {
     renderer.setClearColor(this.flatNormalColour, 1);
     renderer.setRenderTarget(this.normalTarget);
     renderer.clear();
-    renderer.render(scene, camera);
+    withoutShadowRefresh(renderer.shadowMap, () => renderer.render(scene, camera));
     hideFromNormals.forEach((object, i) => {
       object.visible = shown[i] ?? true;
     });
