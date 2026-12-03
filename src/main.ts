@@ -223,9 +223,9 @@ async function boot(): Promise<void> {
       const snapshot = { phase: round.phase, countdown: round.countdown, timeLeft: round.timeLeft };
       const speedBefore = arena.car.state.speed;
       const events = stepArena(arena, inputs);
+      if (racing) for (const grab of stepPickups(pickups, grabbersOf(arena.cars), ARENA.timestep)) take(grab);
       stepRound(round, ARENA.timestep);
       for (const hit of events.carHits) clash(hit);
-      if (racing) for (const grab of stepPickups(pickups, grabbersOf(arena.cars), ARENA.timestep)) take(grab);
       for (const hit of stepCrowd(crowd, town, strikersOf(arena.cars), ARENA.timestep, Math.random)) bump(hit);
       judgeRound(round, { playerWrecked: arena.car.racer.wrecked, rivalsLeft: arena.cars.slice(1).filter((car) => !car.racer.wrecked).length });
       for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');

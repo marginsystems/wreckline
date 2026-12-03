@@ -146,7 +146,7 @@ function detour(pickups: Pickups | null, self: Car, hunting: boolean): Waypoint 
   if (!pickups) return null;
   const hurt = self.racer.health / self.spec.health < RIVAL.hurtShare;
   if (!hurt && hunting) return null;
-  const spot = nearestPickup(pickups, self.state.x, self.state.z, hurt ? MENDING : PICKUP_KINDS);
+  const spot = nearestPickup(pickups, self.state.x, self.state.z, hunting ? MENDING : PICKUP_KINDS);
   if (!spot || Math.hypot(spot.x - self.state.x, spot.z - self.state.z) > RIVAL.pickupReach) return null;
   return { x: spot.x, z: spot.z };
 }
