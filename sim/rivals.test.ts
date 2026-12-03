@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createArena, disposeArena, initPhysics, stepArena } from './arena.ts';
 import { IDLE_INPUT, placeCar } from './car.ts';
 import { ROSTER } from './roster.ts';
-import { createBrain, lineOfSight, pickTarget, roadRoute, thinkRival } from './rivals.ts';
+import { RIVAL_PICKUPS, createBrain, lineOfSight, pickTarget, roadRoute, thinkRival } from './rivals.ts';
 import type { Town, Wall } from './town.ts';
 
 before(() => initPhysics());
@@ -77,6 +77,20 @@ test('blocked rivals route along the road grid', () => {
   disposeArena(arena);
 });
 
+test('the last leg of a route only goes straight to the target from a corner that can see it', () => {
+  const centres = [-70, 0, 70];
+  const target = { x: 60, z: 50 };
+  const hiddenFromNearest = (from: { x: number; z: number }): boolean => !(from.x === 70 && from.z === 70);
+  const route = roadRoute(centres, { x: 0, z: 0 }, target, (from) => hiddenFromNearest(from));
+  const last = route[route.length - 1];
+  const corner = route[route.length - 2];
+  assert.deepEqual(last, target);
+  assert.ok(corner && !(corner.x === 70 && corner.z === 70), `came round via ${JSON.stringify(corner)}`);
+  const blind = roadRoute(centres, { x: 0, z: 0 }, target, () => false);
+  assert.ok(!blind.some((point) => point.x === target.x && point.z === target.z), 'no straight leg into a hidden target');
+  assert.deepEqual(blind[blind.length - 1], { x: 70, z: 70 });
+});
+
 test('a badly hurt rival breaks off the hunt to fetch a repair, a healthy one keeps hunting', () => {
   const arena = createArena(open(), [ROSTER.brawler, ROSTER.hornet]);
   const [player, hornet] = arena.cars;
@@ -104,5 +118,20 @@ test('a rival with nobody left to hunt goes for the nearest pickup of any kind',
   const pickups = { spots: [{ kind: 'nitro' as const, x: 30, y: 1.3, z: 0, available: true, respawn: 0 }] };
   const input = thinkRival(createBrain(), arena, 1, 1 / 60, pickups);
   assert.ok(input.steer > 0, `steer ${input.steer}`);
+  disposeArena(arena);
+});
+
+test('rivals never go out of their way for a time pickup, which only helps the player', () => {
+  assert.ok(!RIVAL_PICKUPS.includes('time'));
+  const arena = createArena(open(), [ROSTER.brawler, ROSTER.hornet]);
+  const [player, hornet] = arena.cars;
+  if (!player || !hornet) throw new Error('two cars expected');
+  placeCar(player, -30, 0, 0);
+  placeCar(hornet, 0, 0, 0);
+  stepArena(arena, IDLE_INPUT);
+  player.racer.wrecked = true;
+  const pickups = { spots: [{ kind: 'time' as const, x: 30, y: 1.3, z: 0, available: true, respawn: 0 }] };
+  const input = thinkRival(createBrain(), arena, 1, 1 / 60, pickups);
+  assert.ok(input.steer <= 0, `steer ${input.steer}`);
   disposeArena(arena);
 });

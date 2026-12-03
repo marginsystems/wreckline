@@ -1,5 +1,5 @@
 import type { CarInput, CarState } from '../../sim/car.ts';
-import { MIX, MUTE_KEY, engineMix, parseMuted, pickVariant, skidGain, stealVoice, type Voice } from './mix.ts';
+import { COMPRESSOR, LIMITER, MIX, MUTE_KEY, engineMix, normaliseGain, parseMuted, pickVariant, sampleRms, skidGain, stealVoice, type Dynamics, type Voice } from './mix.ts';
 import { SOUND_DIRECTORY, SOUND_SPECS, soundFiles, type SoundName } from './sound-specs.ts';
 
 export type Bus = 'effects' | 'hud';
@@ -39,6 +39,23 @@ function writeMuted(muted: boolean): void {
   }
 }
 
+function level(buffer: AudioBuffer): AudioBuffer {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+  const gain = normaliseGain(sampleRms(channels));
+  for (const channel of channels) for (let i = 0; i < channel.length; i++) channel[i] = (channel[i] ?? 0) * gain;
+  return buffer;
+}
+
+function dynamics(audio: AudioContext, settings: Dynamics): DynamicsCompressorNode {
+  const node = audio.createDynamicsCompressor();
+  node.threshold.value = settings.threshold;
+  node.knee.value = settings.knee;
+  node.ratio.value = settings.ratio;
+  node.attack.value = settings.attack;
+  node.release.value = settings.release;
+  return node;
+}
+
 async function decodeAll(): Promise<Map<SoundName, AudioBuffer[]>> {
   const decoder = new OfflineAudioContext(1, 1, MIX.sampleRate);
   const decoded = new Map<SoundName, AudioBuffer[]>();
@@ -48,7 +65,8 @@ async function decodeAll(): Promise<Map<SoundName, AudioBuffer[]>> {
         soundFiles(spec).map(async (file) => {
           try {
             const response = await fetch(new URL(`${SOUND_DIRECTORY}/${file}`, document.baseURI));
-            return await decoder.decodeAudioData(await response.arrayBuffer());
+            const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
+            return spec.loop ? buffer : level(buffer);
           } catch {
             return null;
           }
@@ -96,10 +114,14 @@ export function createAudio(): GameAudio {
     master = audio.createGain();
     master.gain.value = muted ? 0 : MIX.master;
     master.connect(audio.destination);
+    const limiter = dynamics(audio, LIMITER);
+    limiter.connect(master);
+    const compressor = dynamics(audio, COMPRESSOR);
+    compressor.connect(limiter);
     for (const [bus, level] of [['engine', MIX.engineBus], ['effects', MIX.effectsBus], ['hud', MIX.hudBus]] as const) {
       const node = audio.createGain();
       node.gain.value = level;
-      node.connect(master);
+      node.connect(compressor);
       buses.set(bus, node);
     }
     await decoding;

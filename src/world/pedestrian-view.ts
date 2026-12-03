@@ -223,8 +223,14 @@ export function createPedestrianView(crowd: Crowd): PedestrianView {
         if (!state || i >= count) return;
         if (state.last === 'flying' && walker.mode === 'gone') landed.push({ x: walker.x, y: walker.y, z: walker.z });
         state.last = walker.mode;
-        if (walker.mode === 'gone') hide(i);
-        else pose(walker, i, state, dt);
+        if (walker.mode === 'gone') {
+          hide(i);
+          state.amp = 0;
+          state.lean = 0;
+          state.flail = 0;
+        } else {
+          pose(walker, i, state, dt);
+        }
       });
       for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
     },

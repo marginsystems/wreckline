@@ -1,4 +1,7 @@
 import { CAR } from '../../sim/car.ts';
+import { ROSTER } from '../../sim/roster.ts';
+
+const FRAME = ROSTER.brawler.frame;
 import type { BodyStyle } from './car-shape.ts';
 
 export const CAR_LOOK = {
@@ -24,10 +27,10 @@ export const PLAYER_BODY: BodyStyle = {
   hoodDrop: 0.06,
   nose: 0.08,
   tail: 0.18,
-  frontWheelZ: CAR.wheelFrontZ,
-  rearWheelZ: CAR.wheelRearZ,
+  frontWheelZ: FRAME.wheelFrontZ,
+  rearWheelZ: FRAME.wheelRearZ,
   wheelCentreY: CAR.wheelY - CAR.suspensionRest,
-  archRadius: CAR.wheelRadius + 0.1,
+  archRadius: FRAME.wheelRadius + 0.1,
   cabinRear: -1.15,
   cabinFront: 0.62,
   roofRear: -0.9,

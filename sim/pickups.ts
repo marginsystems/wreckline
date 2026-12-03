@@ -102,7 +102,7 @@ function obstaclesOf(town: Town, keepClear: readonly Rect[]): Obstacles {
   const reach = PICKUP.clearance;
   const rects = [...town.buildings, ...keepClear].map((rect): Rect => ({ x: rect.x, z: rect.z, w: rect.w + 2 * reach, d: rect.d + 2 * reach }));
   const circles: Circle[] = [
-    ...town.ramps.map((ramp) => ({ x: ramp.x, z: ramp.z, r: ramp.length / 2 + reach })),
+    ...town.ramps.map((ramp) => ({ x: ramp.x, z: ramp.z, r: Math.hypot(ramp.length, ramp.width) / 2 + reach })),
     ...town.pillars.map((pillar) => ({ x: pillar.x, z: pillar.z, r: pillar.radius + reach })),
     ...town.props.map((prop) => ({ x: prop.x, z: prop.z, r: propFootprint(PROPS[prop.kind]) + reach })),
   ];
@@ -312,7 +312,7 @@ export function applyPickup(car: Car, kind: PickupKind): PickupEffect {
 const ZONE_WEAPONS: Readonly<Record<keyof Loadout, string>> = { front: 'Ram', side: 'Blades', rear: 'Spikes' };
 
 export function describePickup(effect: PickupEffect): string {
-  if (effect.kind === 'repair') return `Repair +${Math.round(effect.healed)}`;
+  if (effect.kind === 'repair') return effect.healed > 0 ? `Repair +${Math.round(effect.healed)}` : 'Repair maxed';
   if (effect.kind === 'armour') return effect.gained > 0 ? `Armour ×${effect.armour.toFixed(1)}` : 'Armour maxed';
   if (effect.kind === 'weapon') return effect.gained ? `${ZONE_WEAPONS[effect.zone]} level ${effect.level}` : `${ZONE_WEAPONS[effect.zone]} maxed`;
   if (effect.kind === 'nitro') return 'Nitro full';

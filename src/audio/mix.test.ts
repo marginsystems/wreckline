@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PROP_KINDS } from '../../sim/props.ts';
-import { MIX, SMASH_SOUNDS, comboRate, engineMix, impactVoice, landVoice, parseMuted, pickVariant, roundCues, skidGain, smashVoice, stealVoice } from './mix.ts';
+import { COMPRESSOR, LIMITER, MIX, SMASH_SOUNDS, normaliseGain, sampleRms, comboRate, engineMix, impactVoice, landVoice, parseMuted, pickVariant, roundCues, skidGain, smashVoice, stealVoice } from './mix.ts';
 import { SOUND_SPECS, soundFiles } from './sound-specs.ts';
 
 test('engine idles low and climbs in pitch and into the high loop with speed', () => {
@@ -84,4 +84,26 @@ test('mute is remembered only when explicitly on', () => {
   assert.equal(parseMuted('1'), true);
   assert.equal(parseMuted(null), false);
   assert.equal(parseMuted('yes'), false);
+});
+
+test('sample loudness is measured as root mean square over every channel', () => {
+  assert.equal(sampleRms([]), 0);
+  assert.equal(sampleRms([new Float32Array([0.5, -0.5, 0.5, -0.5])]), 0.5);
+  assert.ok(Math.abs(sampleRms([new Float32Array([1, 1]), new Float32Array([0, 0])]) - Math.SQRT1_2) < 1e-6);
+});
+
+test('loud samples are turned down and quiet ones up to one target, within limits', () => {
+  assert.ok(Math.abs(normaliseGain(MIX.loudnessTarget * 2) - 0.5) < 1e-9);
+  assert.ok(Math.abs(normaliseGain(MIX.loudnessTarget / 2) - 2) < 1e-9);
+  assert.equal(normaliseGain(10), MIX.loudnessMinGain);
+  assert.equal(normaliseGain(1e-6), MIX.loudnessMaxGain);
+  assert.equal(normaliseGain(0), 1);
+});
+
+test('effects sit below the engine and the limiter clamps harder than the compressor', () => {
+  assert.ok(MIX.effectsBus <= MIX.engineBus);
+  assert.ok(MIX.master < 0.8);
+  assert.ok(LIMITER.threshold > COMPRESSOR.threshold);
+  assert.ok(LIMITER.ratio > COMPRESSOR.ratio);
+  assert.ok(LIMITER.attack < COMPRESSOR.attack);
 });

@@ -63,7 +63,6 @@ export function stepRound(round: RoundState, dt: number): void {
   round.timeLeft = Math.max(0, round.timeLeft - dt);
   round.comboTimer = Math.max(0, round.comboTimer - dt);
   if (round.comboTimer === 0) round.combo = 0;
-  if (round.timeLeft === 0) endRound(round, 'time');
 }
 
 export function endRound(round: RoundState, outcome: Outcome): void {
@@ -80,6 +79,7 @@ export interface Standing {
 export function judgeRound(round: RoundState, standing: Standing): void {
   if (standing.playerWrecked) endRound(round, 'wrecked');
   else if (standing.rivalsLeft === 0) endRound(round, 'won');
+  else if (round.timeLeft === 0) endRound(round, 'time');
 }
 
 export const multiplierFor = (combo: number): number => Math.min(ROUND.maxMultiplier, Math.max(1, combo));
@@ -98,7 +98,7 @@ function grant(round: RoundState, source: AwardSource, label: string, basePoints
 
 export function awardDamage(round: RoundState, victim: string, damage: number): Award | null {
   if (damage <= 0) return null;
-  const award = grant(round, { type: 'damage', victim }, victim, damage * ROUND.pointsPerDamage, Math.round(damage * ROUND.secondsPerDamage * 10) / 10);
+  const award = grant(round, { type: 'damage', victim }, victim, damage * ROUND.pointsPerDamage, damage * ROUND.secondsPerDamage);
   if (award) round.damageDealt += damage;
   return award;
 }
