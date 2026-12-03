@@ -24,6 +24,7 @@ export const HUD = {
   comboBumpCap: 4,
   comboBumpShare: 0.25,
   resultSettlePoints: 0.5,
+  nitroLowShare: 0.15,
 } as const;
 
 export interface HudResult {
@@ -97,7 +98,12 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
   const feed = element('div', 'feed');
   const speed = element('div', 'speed');
   const speedValue = element('span', 'speed-value', '0');
-  speed.append(speedValue, element('span', 'speed-unit', 'km/h'));
+  const speedLine = element('div', 'speed-line');
+  speedLine.append(speedValue, element('span', 'speed-unit', 'km/h'));
+  const nitro = element('div', 'nitro');
+  const nitroFill = element('div', 'nitro-fill');
+  nitro.append(nitroFill);
+  speed.append(speedLine, element('div', 'nitro-label', 'Nitro · Shift'), nitro);
 
   const countdown = element('div', 'countdown');
   const countdownText = createSwapText('countdown-value', '');
@@ -131,6 +137,7 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
   const scoreSpring: SpringState = { x: 0, v: 0 };
   const comboSpring: SpringState = { x: 0, v: 0 };
   const overSpring: SpringState = { x: 0, v: 0 };
+  const nitroSpring: SpringState = { x: 0, v: 0 };
   let textClock = 0;
   let lastPhase: RoundPhase = 'ready';
   let lastSecond = -1;
@@ -156,6 +163,10 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
       score.style.transform = `scale(${1 + scoreSpring.x})`;
       comboText.element.style.transform = `scale(${1 + comboSpring.x})`;
       overScore.style.transform = `scale(${1 + overSpring.x})`;
+      stepSpring(nitroSpring, car.boost, UI_SPRINGS.snappy, dt);
+      nitroFill.style.transform = `scaleX(${Math.max(0, Math.min(1, nitroSpring.x))})`;
+      nitro.classList.toggle('firing', car.boosting);
+      nitro.classList.toggle('low', car.boost < HUD.nitroLowShare && !car.boosting);
       const meter = comboMeter(round);
       comboFill.style.transform = `scaleX(${meter.fraction})`;
       comboBar.classList.toggle('urgent', meter.urgent);

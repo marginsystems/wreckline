@@ -3,6 +3,7 @@
   --dim: rgba(246, 239, 226, 0.62);
   --hot: #ff5a3c;
   --gold: #ffcf5a;
+  --nitro: #6fc3e8;
   --glass: rgba(24, 16, 12, 0.52);
   --shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
   --outline: #1d1916;
@@ -259,8 +260,46 @@ body {
   right: 26px;
   bottom: 22px;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.speed-line {
+  display: flex;
   align-items: baseline;
   gap: 6px;
+}
+
+.nitro-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.nitro {
+  width: 132px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(246, 239, 226, 0.18);
+  overflow: hidden;
+}
+
+.nitro-fill {
+  height: 100%;
+  background: var(--nitro);
+  transform-origin: 0 50%;
+  transition: background-color var(--spring-snappy-ms) var(--spring-snappy), opacity var(--spring-smooth-ms) var(--spring-smooth);
+}
+
+.nitro.firing .nitro-fill {
+  background: var(--hot);
+}
+
+.nitro.low .nitro-fill {
+  opacity: 0.5;
 }
 
 .speed-value {

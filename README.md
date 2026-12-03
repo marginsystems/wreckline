@@ -36,6 +36,7 @@ Then open http://localhost:5191.
 | S or ↓ | Brake, then reverse |
 | A D or ← → | Steer |
 | Space | Handbrake (slides the rear) |
+| Shift | Nitro: fills while you drift, burns for a burst of speed |
 | R | Flip the car back over |
 | Enter | Start, or start again |
 | M | Sound on or off |
@@ -72,7 +73,7 @@ Without a name it generates every missing file. `--force` replaces files that ex
   - `round.ts`: the clock, scoring, combos and air bonuses.
   - `town.ts`: the town layout, built from a seed (blocks of buildings, two parks, two car parks, a plaza with ramps, props along every sidewalk).
   - `props.ts`: what each prop is made of, weighs and is worth.
-  - `car.ts`: the car on Rapier's raycast vehicle, with arcade assists (downforce, speed-sensitive steering, a handbrake that loosens the rear, and righting itself when stuck on its roof).
+  - `car.ts`: the handling, ported from Rainline's drift model (grip that breaks into a slide, power slides, handbrake turns, brake flicks, and a nitro bar that fills while you drift). Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
   - `arena.ts`: the physics world, and which props count as wrecked.
 - `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, car), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
 - `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
