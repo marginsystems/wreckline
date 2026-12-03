@@ -95,7 +95,7 @@ function grant(round: RoundState, source: AwardSource, label: string, basePoints
 
 export function awardDamage(round: RoundState, victim: string, damage: number): Award | null {
   if (damage <= 0) return null;
-  const award = grant(round, { type: 'damage', victim }, victim, damage * ROUND.pointsPerDamage, Math.round(damage * ROUND.secondsPerDamage * 10) / 10);
+  const award = grant(round, { type: 'damage', victim }, victim, damage * ROUND.pointsPerDamage, damage * ROUND.secondsPerDamage);
   if (award) round.damageDealt += damage;
   return award;
 }
