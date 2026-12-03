@@ -100,7 +100,7 @@ export class ChaseCamera {
     const shaken: { x: number; y: number; z: number } = { x: this.position.x + Math.sin(t * 61) * shake, y: this.position.y + Math.sin(t * 47 + 1.3) * shake, z: this.position.z + Math.sin(t * 53 + 2.1) * shake };
     const pivot = { x: car.x, y: car.y + CHASE.pivotHeight, z: car.z };
     const blocked = this.mode === 'chase' && cars({ x: car.x, y: car.y + CHASE.sightHeight, z: car.z }, shaken);
-    this.lift = placed ? stepLift(this.lift, blocked, CHASE, dt) : RESTING_LIFT;
+    this.lift = placed && this.mode === 'chase' ? stepLift(this.lift, blocked, CHASE, dt) : RESTING_LIFT;
     shaken.y += this.lift.height;
     const length = Math.hypot(shaken.x - pivot.x, shaken.y - pivot.y, shaken.z - pivot.z);
     const hit = probe(pivot, shaken);
