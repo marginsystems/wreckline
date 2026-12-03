@@ -77,8 +77,31 @@ test('the round ends when the clock runs out, and time can run low first', () =>
   stepRound(round, ROUND.startSeconds - ROUND.lowTimeSeconds + 1);
   assert.ok(isLowTime(round));
   stepRound(round, ROUND.lowTimeSeconds);
+  assert.equal(round.timeLeft, 0);
+  judgeRound(round, { playerWrecked: false, rivalsLeft: 2 });
   assert.equal(round.phase, 'over');
   assert.equal(round.outcome, 'time');
   assert.equal(round.timeLeft, 0);
   assert.ok(!isLowTime(round));
+});
+
+test('a wreck on the step the clock runs out still counts and wins the round', () => {
+  const round = running();
+  stepRound(round, ROUND.startSeconds + 1);
+  assert.equal(round.timeLeft, 0);
+  assert.equal(round.phase, 'running');
+  const award = awardWreck(round, 'Hornet');
+  assert.ok(award);
+  judgeRound(round, { playerWrecked: false, rivalsLeft: 0 });
+  assert.equal(round.outcome, 'won');
+  assert.equal(round.wrecks, 1);
+});
+
+test('a wreck bonus on the last step buys more time instead of ending the round', () => {
+  const round = running();
+  stepRound(round, ROUND.startSeconds + 1);
+  awardWreck(round, 'Hornet');
+  judgeRound(round, { playerWrecked: false, rivalsLeft: 3 });
+  assert.equal(round.phase, 'running');
+  assert.equal(round.timeLeft, ROUND.wreckSeconds);
 });

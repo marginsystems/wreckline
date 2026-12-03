@@ -31,6 +31,7 @@ export const RIVAL = {
   probeClear: 4.5,
   probeMinSpeed: 5,
   avoidSteer: 1,
+  finalLegTries: 4,
 } as const;
 
 export interface Waypoint {
@@ -103,16 +104,30 @@ function nearestNode(centres: readonly number[], x: number, z: number): [number,
   return [ix, iz];
 }
 
-export function roadRoute(centres: readonly number[], from: Waypoint, to: Waypoint): Waypoint[] {
+export type Clear = (from: Waypoint, to: Waypoint) => boolean;
+
+const ALWAYS_CLEAR: Clear = () => true;
+
+function finalNode(centres: readonly number[], to: Waypoint, clear: Clear): [number, number, boolean] {
+  const nodes = centres.flatMap((x, i) => centres.map((z, j) => ({ i, j, x, z })));
+  nodes.sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z));
+  const seen = nodes.slice(0, RIVAL.finalLegTries).find((node) => clear(node, to));
+  if (seen) return [seen.i, seen.j, true];
+  const [i, j] = nearestNode(centres, to.x, to.z);
+  return [i, j, false];
+}
+
+export function roadRoute(centres: readonly number[], from: Waypoint, to: Waypoint, clear: Clear = ALWAYS_CLEAR): Waypoint[] {
   if (centres.length === 0) return [to];
   const [sx, sz] = nearestNode(centres, from.x, from.z);
-  const [tx, tz] = nearestNode(centres, to.x, to.z);
+  const [tx, tz, reachable] = finalNode(centres, to, clear);
   const at = (i: number, j: number): Waypoint => ({ x: centres[i] ?? 0, z: centres[j] ?? 0 });
   const route: Waypoint[] = [at(sx, sz)];
   const alongXFirst = Math.abs(to.x - from.x) >= Math.abs(to.z - from.z);
   if (alongXFirst) route.push(at(tx, sz));
   else route.push(at(sx, tz));
-  route.push(at(tx, tz), to);
+  route.push(at(tx, tz));
+  if (reachable) route.push(to);
   return route.filter((point, i) => i === 0 || Math.hypot(point.x - (route[i - 1]?.x ?? 0), point.z - (route[i - 1]?.z ?? 0)) > 1);
 }
 
@@ -154,7 +169,7 @@ export function thinkRival(brain: Brain, arena: Arena, me: number, dt: number): 
   if (brain.look <= 0) {
     brain.look = RIVAL.lookSeconds;
     brain.blocked = !lineOfSight(arena, here, goal);
-    brain.route = brain.blocked ? roadRoute(arena.town.roadCentres, here, goal) : [];
+    brain.route = brain.blocked ? roadRoute(arena.town.roadCentres, here, goal, (a, b) => lineOfSight(arena, a, b)) : [];
   }
   while (brain.route.length > 1) {
     const next = brain.route[0];

@@ -169,7 +169,7 @@ async function boot(): Promise<void> {
       for (const cue of roundCues(snapshot, round)) audio.play(cue, PLAIN, 'hud');
       for (const kind of events.smashed) audio.play(SMASH_SOUNDS[kind], smashVoice(speedBefore, Math.random()), 'effects');
       for (const hit of events.hits) emitSmash(fx, hit.kind, hit, hit, Math.random);
-      trackSkids(fx, rearWheels(arena.car.state), skidStrength(arena.car.state, input), floorAt);
+      trackSkids(fx, rearWheels(arena.car.state, arena.car.spec.frame), skidStrength(arena.car.state, input), floorAt);
       stepFx(fx, ARENA.timestep, floorAt);
       const landing = landVoice(events.landedAir);
       if (landing) audio.play('land', landing, 'effects');

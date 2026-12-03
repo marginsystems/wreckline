@@ -60,7 +60,6 @@ export function stepRound(round: RoundState, dt: number): void {
   round.timeLeft = Math.max(0, round.timeLeft - dt);
   round.comboTimer = Math.max(0, round.comboTimer - dt);
   if (round.comboTimer === 0) round.combo = 0;
-  if (round.timeLeft === 0) endRound(round, 'time');
 }
 
 export function endRound(round: RoundState, outcome: Outcome): void {
@@ -77,6 +76,7 @@ export interface Standing {
 export function judgeRound(round: RoundState, standing: Standing): void {
   if (standing.playerWrecked) endRound(round, 'wrecked');
   else if (standing.rivalsLeft === 0) endRound(round, 'won');
+  else if (round.timeLeft === 0) endRound(round, 'time');
 }
 
 export const multiplierFor = (combo: number): number => Math.min(ROUND.maxMultiplier, Math.max(1, combo));
