@@ -7,6 +7,8 @@ export const ROUND = {
   secondsPerDamage: 0.12,
   wreckPoints: 1500,
   wreckSeconds: 12,
+  pedestrianPoints: 250,
+  pedestrianSeconds: 2,
   lowTimeSeconds: 10,
 } as const;
 
@@ -14,7 +16,7 @@ export type RoundPhase = 'ready' | 'countdown' | 'running' | 'over';
 
 export type Outcome = 'won' | 'wrecked' | 'time';
 
-export type AwardSource = { readonly type: 'damage'; readonly victim: string } | { readonly type: 'wreck'; readonly victim: string };
+export type AwardSource = { readonly type: 'damage'; readonly victim: string } | { readonly type: 'wreck'; readonly victim: string } | { readonly type: 'pedestrian' };
 
 export interface Award {
   readonly source: AwardSource;
@@ -35,11 +37,12 @@ export interface RoundState {
   bestCombo: number;
   damageDealt: number;
   wrecks: number;
+  pedestrians: number;
   outcome: Outcome | null;
 }
 
 export function createRound(): RoundState {
-  return { phase: 'ready', countdown: ROUND.countdownSeconds, timeLeft: ROUND.startSeconds, elapsed: 0, score: 0, combo: 0, comboTimer: 0, bestCombo: 0, damageDealt: 0, wrecks: 0, outcome: null };
+  return { phase: 'ready', countdown: ROUND.countdownSeconds, timeLeft: ROUND.startSeconds, elapsed: 0, score: 0, combo: 0, comboTimer: 0, bestCombo: 0, damageDealt: 0, wrecks: 0, pedestrians: 0, outcome: null };
 }
 
 export function startCountdown(round: RoundState): void {
@@ -103,6 +106,12 @@ export function awardDamage(round: RoundState, victim: string, damage: number): 
 export function awardWreck(round: RoundState, victim: string): Award | null {
   const award = grant(round, { type: 'wreck', victim }, `Wrecked ${victim}`, ROUND.wreckPoints, ROUND.wreckSeconds);
   if (award) round.wrecks += 1;
+  return award;
+}
+
+export function awardPedestrian(round: RoundState): Award | null {
+  const award = grant(round, { type: 'pedestrian' }, 'Bowled over', ROUND.pedestrianPoints, ROUND.pedestrianSeconds);
+  if (award) round.pedestrians += 1;
   return award;
 }
 

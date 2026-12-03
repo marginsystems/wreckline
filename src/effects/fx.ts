@@ -174,11 +174,24 @@ export function emitSmash(fx: FxState, kind: PropKind, at: Point, car: Pick<CarS
       FX.debrisMax,
     );
   }
+  emitDust(fx, at, random);
+  emitStar(fx, at, random);
+}
+
+export function emitDust(fx: FxState, at: Point, random: Random): void {
   for (let i = 0; i < FX.dustCount; i++) {
     const angle = random() * Math.PI * 2;
     push(fx.puffs, { x: at.x + Math.cos(angle) * FX.dustSpread * random(), y: Math.max(0, at.y - FX.dustSink), z: at.z + Math.sin(angle) * FX.dustSpread * random(), vx: Math.cos(angle) * FX.dustDrift, vz: Math.sin(angle) * FX.dustDrift, age: -i * FX.dustStagger }, FX.dustMax);
   }
+}
+
+export function emitStar(fx: FxState, at: Point, random: Random): void {
   push(fx.stars, { x: at.x, y: at.y + FX.starLift, z: at.z, turn: random() * Math.PI, age: 0 }, FX.starMax);
+}
+
+export function emitBump(fx: FxState, at: Point, random: Random): void {
+  emitDust(fx, at, random);
+  emitStar(fx, at, random);
 }
 
 export function stepFx(fx: FxState, dt: number, floorAt: (x: number, z: number) => number): void {
