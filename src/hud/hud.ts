@@ -1,9 +1,10 @@
 import type { CarState } from '../../sim/car.ts';
-import { ROUND, isLowTime, type Award, type RoundPhase, type RoundState } from '../../sim/round.ts';
+import { ROUND, isLowTime, type Award, type Outcome, type RoundPhase, type RoundState } from '../../sim/round.ts';
 import { damp } from '../../sim/math.ts';
 import { installSpringVariables, springSeconds, stepSpring, UI_SPRINGS, type SpringState } from '../ui-spring.ts';
 import { comboMeter } from '../../sim/feel.ts';
 import { createPopups } from './popups.ts';
+import { createRacerBoard, type RacerEntry, type RacerReading } from './racers.ts';
 import { createSwapText } from './swap-text.ts';
 
 export const HUD = {
@@ -31,12 +32,21 @@ export interface HudResult {
   readonly score: number;
   readonly best: number;
   readonly newBest: boolean;
-  readonly smashed: number;
+  readonly outcome: Outcome;
+  readonly wrecks: number;
+  readonly damage: number;
   readonly bestCombo: number;
 }
 
+export const OUTCOME_TITLES: Readonly<Record<Outcome, string>> = {
+  won: 'Last car running',
+  wrecked: 'Wrecked',
+  time: "Time's up",
+};
+
 export interface Hud {
-  update(round: RoundState, car: CarState, dt: number): void;
+  update(round: RoundState, car: CarState, player: RacerReading, rivals: readonly RacerReading[], dt: number): void;
+  setRacers(player: RacerEntry, rivals: readonly RacerEntry[]): void;
   award(award: Award): void;
   popup(nx: number, ny: number, award: Award): void;
   showStart(): void;
@@ -72,6 +82,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['S / ↓', 'Brake, reverse'],
   ['A D / ← →', 'Steer'],
   ['Space', 'Handbrake'],
+  ['Shift', 'Nitro'],
   ['R', 'Flip back over'],
   ['M', 'Sound on, off'],
   ['Enter', 'Start'],
@@ -118,7 +129,7 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
   }
   const startButton = element('button', 'go', 'Start');
   startButton.addEventListener('click', onStart);
-  start.append(element('h1', 'title', 'Wreckline'), element('p', 'tagline', 'Smash everything in town. Every wreck buys back time.'), keys, startButton);
+  start.append(element('h1', 'title', 'Wreckline'), element('p', 'tagline', 'Five rivals, one town. Ram them, wreck them, be the last car running. Damage buys back time.'), keys, startButton);
 
   const over = element('div', 'panel over');
   const overScore = element('div', 'over-score');
@@ -126,12 +137,14 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
   const overStats = element('div', 'over-stats');
   const againButton = element('button', 'go', 'Again');
   againButton.addEventListener('click', onStart);
-  over.append(element('h2', 'over-title', "Time's up"), overScore, overNote.element, overStats, againButton);
+  const overTitle = createSwapText('over-title', OUTCOME_TITLES.time);
+  over.append(overTitle.element, overScore, overNote.element, overStats, againButton);
+  const board = createRacerBoard();
 
   const mute = element('div', 'mute', 'Sound off');
   const popups = createPopups();
 
-  root.append(timeBox, scoreBox, feed, popups.element, speed, countdown, start, over, mute);
+  root.append(timeBox, scoreBox, board.element, board.playerElement, feed, popups.element, speed, countdown, start, over, mute);
 
   const timeSpring: SpringState = { x: 0, v: 0 };
   const scoreSpring: SpringState = { x: 0, v: 0 };
@@ -154,7 +167,11 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
   }
 
   return {
-    update(round, car, dt) {
+    setRacers(player, rivals) {
+      board.setup(player, rivals);
+    },
+    update(round, car, player, rivals, dt) {
+      board.update(player, rivals, dt);
       stepSpring(timeSpring, 0, UI_SPRINGS.bouncy, dt);
       stepSpring(scoreSpring, 0, UI_SPRINGS.bouncy, dt);
       timeValue.style.transform = `scale(${1 + timeSpring.x})`;
@@ -185,6 +202,8 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
         setShown(timeBox, round.phase !== 'ready');
         setShown(scoreBox, round.phase !== 'ready');
         setShown(speed, round.phase === 'running' || round.phase === 'countdown');
+        setShown(board.element, round.phase !== 'ready');
+        setShown(board.playerElement, round.phase !== 'ready');
         lastPhase = round.phase;
       }
       if (round.phase === 'countdown') {
@@ -220,7 +239,7 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
     },
     award(award) {
       const line = element('div', 'feed-line');
-      const name = award.source.type === 'air' ? `Air ${award.source.seconds.toFixed(1)}s` : award.label;
+      const name = award.label;
       line.append(element('span', 'feed-name', name), element('span', 'feed-points', `+${formatScore(award.points)}`));
       if (award.multiplier > 1) line.append(element('span', 'feed-multiplier', `×${award.multiplier}`));
       feed.prepend(line);
@@ -253,7 +272,9 @@ export function createHud(root: HTMLElement, onStart: () => void): Hud {
       overScore.textContent = overRolling ? '0' : formatScore(result.score);
       overNote.set(result.newBest && overRolling ? '' : result.newBest ? 'New best' : `Best ${formatScore(result.best)}`);
       overNote.element.classList.toggle('best', result.newBest);
-      overStats.textContent = `${result.smashed} smashed · best combo ×${Math.min(result.bestCombo, ROUND.maxMultiplier)}`;
+      overTitle.set(OUTCOME_TITLES[result.outcome]);
+      overTitle.element.classList.toggle('won', result.outcome === 'won');
+      overStats.textContent = `${result.wrecks} wrecked · ${Math.round(result.damage)} damage dealt · best combo ×${Math.min(result.bestCombo, ROUND.maxMultiplier)}`;
       setShown(start, false);
       setShown(over, true);
     },

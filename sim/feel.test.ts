@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { comboMeter, FEEL, hitStopFor, popupScale } from './feel.ts';
-import { awardSmash, createRound, ROUND, startCountdown, stepRound, type RoundState } from './round.ts';
+import { awardDamage, createRound, ROUND, startCountdown, stepRound, type RoundState } from './round.ts';
 
 function running(): RoundState {
   const round = createRound();
@@ -27,9 +27,9 @@ test('pop-ups grow with points between the minimum and maximum scale', () => {
 test('the combo meter drains with the window and turns urgent near the end', () => {
   const round = running();
   assert.deepEqual(comboMeter(round), { fraction: 0, urgent: false });
-  awardSmash(round, 'cone');
+  awardDamage(round, 'Hornet', 10);
   assert.deepEqual(comboMeter(round), { fraction: 1, urgent: false });
-  awardSmash(round, 'cone');
+  awardDamage(round, 'Hornet', 10);
   assert.equal(comboMeter(round).urgent, false);
   stepRound(round, ROUND.comboWindow * (1 - FEEL.urgentFraction / 2));
   const late = comboMeter(round);
