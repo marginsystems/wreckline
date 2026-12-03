@@ -215,7 +215,7 @@ export function createCar(world: RAPIER.World, x: number, z: number, yaw: number
   });
   const state: CarState = {
     x, y, z, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vz: 0,
-    speed: 0, forwardSpeed: 0, steer: 0, upY: 1, grounded: 0, airborne: 0, upsideDown: 0, impact: 0, sinceLanding: 0,
+    speed: 0, forwardSpeed: 0, steer: 0, upY: 1, grounded: 0, airborne: 0, upsideDown: 0, impact: 0, sinceLanding: CAR.landingQuietSeconds,
     yawRate: 0, grip: CAR.gripFull, drifting: false, kick: 0, slip: 0, boost: CAR.boostStart, boosting: false, gear: 0, rpm: CAR.rpmIdle, wheelSpin: 0,
     wheels: WHEELS.map(() => ({ steer: 0, spin: 0, suspension: CAR.suspensionRest, contact: false })),
   };
