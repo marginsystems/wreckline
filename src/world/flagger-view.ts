@@ -49,7 +49,7 @@ export const FLAGGER = {
   waveRoll: 0.5,
   shakeKick: 9,
   rollKick: 4,
-  stepAside: 3.6,
+  stepAside: -3.6,
   stepRate: 7,
   stepFull: 1.5,
   stepSwing: 0.32,

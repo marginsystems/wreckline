@@ -20,7 +20,7 @@ export const ARENA = {
   gridRowGap: 7.5,
   gridMargin: 4,
   starterAhead: 5,
-  starterSide: 5.8,
+  starterSide: 8,
   starterClear: 2.5,
 } as const;
 
