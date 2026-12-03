@@ -5,10 +5,23 @@ import { clamp, smoothstep } from '../../sim/math.ts';
 import type { SoundName } from './sound-specs.ts';
 
 export const MIX = {
-  master: 0.8,
-  engineBus: 0.55,
-  effectsBus: 0.9,
-  hudBus: 0.6,
+  master: 0.6,
+  engineBus: 0.5,
+  effectsBus: 0.5,
+  hudBus: 0.4,
+  loudnessTarget: 0.1,
+  loudnessMinGain: 0.1,
+  loudnessMaxGain: 3,
+  compressorThreshold: -26,
+  compressorKnee: 12,
+  compressorRatio: 5,
+  compressorAttack: 0.003,
+  compressorRelease: 0.25,
+  limiterThreshold: -8,
+  limiterKnee: 0,
+  limiterRatio: 20,
+  limiterAttack: 0.001,
+  limiterRelease: 0.1,
   engineTopSpeed: 36,
   engineIdleRate: 0.78,
   engineRateSpan: 0.72,
@@ -143,6 +156,33 @@ export function roundCues(before: RoundSnapshot, after: RoundSnapshot): RoundCue
   if (before.phase === 'running' && after.phase === 'over') cues.push('time-up');
   return cues;
 }
+
+export function sampleRms(channels: readonly Float32Array[]): number {
+  let sum = 0;
+  let count = 0;
+  for (const channel of channels) {
+    for (const value of channel) sum += value * value;
+    count += channel.length;
+  }
+  return count === 0 ? 0 : Math.sqrt(sum / count);
+}
+
+export function normaliseGain(rms: number): number {
+  if (!(rms > 0)) return 1;
+  return clamp(MIX.loudnessTarget / rms, MIX.loudnessMinGain, MIX.loudnessMaxGain);
+}
+
+export interface Dynamics {
+  readonly threshold: number;
+  readonly knee: number;
+  readonly ratio: number;
+  readonly attack: number;
+  readonly release: number;
+}
+
+export const COMPRESSOR: Dynamics = { threshold: MIX.compressorThreshold, knee: MIX.compressorKnee, ratio: MIX.compressorRatio, attack: MIX.compressorAttack, release: MIX.compressorRelease };
+
+export const LIMITER: Dynamics = { threshold: MIX.limiterThreshold, knee: MIX.limiterKnee, ratio: MIX.limiterRatio, attack: MIX.limiterAttack, release: MIX.limiterRelease };
 
 export const MUTE_KEY = 'wreckline.muted';
 
