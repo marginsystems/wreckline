@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { clamp, damp, lerp } from './math.ts';
+import { clamp, damp, lerp, smoothstep } from './math.ts';
 import { ROSTER, type CarFrame, type CarSpec, type Loadout } from './roster.ts';
 
 export interface CarInput {
@@ -29,7 +29,6 @@ export const CAR = {
   compression: 3.2,
   relaxation: 3.8,
   maxSuspensionForce: 80000,
-  wheelSteerAngle: 0.55,
   angularDamping: 1.1,
   airAngularDamping: 2.4,
   uprightSeconds: 1.6,
@@ -48,13 +47,12 @@ export const CAR = {
   handbrakeDecel: 5,
   engineBrake: 1.6,
   drag: 0.035,
-  gripFull: 12,
-  gripCoastSlide: 3.2,
-  gripPowerSlide: 2.6,
+  gripFull: 12.5,
+  gripCoastSlide: 1.8,
+  gripPowerSlide: 1.35,
   gripHandbrake: 0.55,
-  gripLossRate: 12,
-  gripRecoveryRate: 4,
-  driftEnterSlip: 0.35,
+  gripLossRate: 10.5,
+  gripRecoveryRate: 2.2,
   driftExitSlip: 0.05,
   driftMinSpeed: 4,
   driftExitSpeed: 1.2,
@@ -65,16 +63,28 @@ export const CAR = {
   handbrakeMinSpeed: 3,
   powerSlideThrottle: 0.15,
   slipMinSpeed: 2,
-  maxYawRate: 3.2,
-  lateralAccelLimit: 30,
-  driftYawRate: 2.0,
+  wheelbase: 2.5,
+  maxSteerAngle: 0.62,
+  highSpeedWheelAngle: 0.3,
+  wheelSpeedLow: 14,
+  wheelSpeedHigh: 56,
+  maxYawRate: 2.85,
+  lateralAccelLimit: 40,
+  gripBlendPower: 4,
+  minKinematicYaw: 1e-4,
+  slideRollSpeed: 4,
+  driftYawRate: 2.15,
+  driftLateralLimit: 44,
   selfAlign: 1.4,
-  yawResponse: 10,
-  driftYawResponse: 4.5,
-  rollingSpeed: 6,
+  yawResponse: 14,
+  driftYawResponse: 4.7,
   reverseSpeed: -0.5,
-  steerInRate: 7,
-  steerOutRate: 11,
+  steerInRate: 12,
+  steerHighSpeedRate: 9.5,
+  steerSpeedLow: 14,
+  steerSpeedHigh: 52,
+  steerOutRate: 15,
+  steerLinearShare: 0.92,
   slideSpeedKeep: 0.93,
   sidewaysSpeedKeep: 0.65,
   gripSpeedKeep: 0.97,
@@ -320,6 +330,22 @@ export function driveAcceleration(input: CarInput, forwardSpeed: number, boostin
   return next;
 }
 
+export function steerCurveOf(steer: number): number {
+  return Math.sign(steer) * (CAR.steerLinearShare * Math.abs(steer) + (1 - CAR.steerLinearShare) * steer * steer);
+}
+
+export function gripYawRate(speed: number, grip = 1): number {
+  const kinematic = (speed * Math.tan(CAR.maxSteerAngle)) / CAR.wheelbase;
+  if (kinematic <= CAR.minKinematicYaw) return 0;
+  const lateral = (CAR.lateralAccelLimit * grip) / Math.max(speed, CAR.gripYawMinSpeed);
+  const blended = 1 / Math.pow(Math.pow(1 / kinematic, CAR.gripBlendPower) + Math.pow(1 / lateral, CAR.gripBlendPower), 1 / CAR.gripBlendPower);
+  return Math.min(CAR.maxYawRate * grip, blended);
+}
+
+export function wheelLockAngle(forwardSpeed: number): number {
+  return lerp(CAR.maxSteerAngle, CAR.highSpeedWheelAngle, smoothstep(CAR.wheelSpeedLow, CAR.wheelSpeedHigh, Math.abs(forwardSpeed)));
+}
+
 export interface PlanarMotion {
   readonly vx: number;
   readonly vz: number;
@@ -334,12 +360,14 @@ export function stepHandling(state: CarState, motion: PlanarMotion, input: CarIn
   let lateral = motion.vx * lx + motion.vz * lz;
   const speed = Math.hypot(forward, lateral);
 
-  state.steer = damp(state.steer, input.steer, Math.abs(input.steer) > Math.abs(state.steer) ? CAR.steerInRate : CAR.steerOutRate, dt);
+  const steerIn = lerp(CAR.steerInRate, CAR.steerHighSpeedRate, smoothstep(CAR.steerSpeedLow, CAR.steerSpeedHigh, speed));
+  state.steer = damp(state.steer, input.steer, Math.abs(input.steer) > Math.abs(state.steer) ? steerIn : CAR.steerOutRate, dt);
+  const steerCurve = steerCurveOf(state.steer);
 
   const slip = speed > CAR.slipMinSpeed ? Math.atan2(lateral, Math.abs(forward)) : 0;
   const powerOver = input.handbrake && input.throttle > CAR.powerOverThrottle && Math.abs(state.steer) > CAR.powerOverSteer && speed > CAR.powerOverMinSpeed && speed < CAR.powerOverMaxSpeed;
   const provoked = powerOver || (input.handbrake && speed > CAR.driftMinSpeed);
-  if (!state.drifting) state.drifting = provoked || (speed > CAR.driftMinSpeed && Math.abs(slip) > CAR.driftEnterSlip);
+  if (!state.drifting) state.drifting = provoked;
   else if (speed < CAR.driftExitSpeed || (!provoked && Math.abs(slip) < CAR.driftExitSlip)) state.drifting = false;
 
   let gripTarget: number = CAR.gripFull;
@@ -366,10 +394,11 @@ export function stepHandling(state: CarState, motion: PlanarMotion, input: CarIn
   lateral *= dragScale;
 
   const direction = forward < CAR.reverseSpeed ? -1 : 1;
-  const rolling = clamp(speed / CAR.rollingSpeed, 0, 1);
-  const gripYaw = Math.min(CAR.maxYawRate, (CAR.lateralAccelLimit * tuning.grip) / Math.max(speed, CAR.gripYawMinSpeed));
-  const slideYaw = powerOver ? CAR.donutYawRate : CAR.driftYawRate;
-  let yawTarget = state.steer * lerp(slideYaw, gripYaw, traction) * rolling * direction;
+  const gripYaw = gripYawRate(speed, tuning.grip);
+  const driftYaw = Math.min(CAR.driftYawRate, CAR.driftLateralLimit / Math.max(speed, CAR.gripYawMinSpeed));
+  const slideRolling = clamp(speed / CAR.slideRollSpeed, 0, 1);
+  const slideYaw = (powerOver ? CAR.donutYawRate : driftYaw) * slideRolling;
+  let yawTarget = steerCurve * lerp(slideYaw, gripYaw, traction) * direction;
   if (forward > 0 && !powerOver) yawTarget += slip * CAR.selfAlign * (1 - traction);
   const yawRate = damp(motion.yawRate, yawTarget, lerp(CAR.driftYawResponse, CAR.yawResponse, traction), dt);
 
@@ -406,7 +435,8 @@ export function driveCar(car: Car, input: CarInput, dt: number): void {
   if (grounded) {
     const next = stepHandling(state, { vx: velocity.x, vz: velocity.z, yaw, yawRate: spin.y }, input, dt, tuningOf(car.spec, damagePullScale(car.racer, car.spec)));
     body.setLinvel({ x: next.vx, y: velocity.y, z: next.vz }, true);
-    body.setAngvel({ x: spin.x, y: next.yawRate, z: spin.z }, true);
+    const rollDecay = 1 / (1 + CAR.angularDamping * dt);
+    body.setAngvel({ x: spin.x * rollDecay, y: next.yawRate, z: spin.z * rollDecay }, true);
     car.asked.x = next.vx;
     car.asked.z = next.vz;
   } else {
@@ -420,11 +450,11 @@ export function driveCar(car: Car, input: CarInput, dt: number): void {
   car.asked.y = velocity.y;
 
   for (let i = 0; i < WHEEL_COUNT; i++) {
-    vehicle.setWheelSteering(i, isFront(i) ? state.steer * CAR.wheelSteerAngle : 0);
+    vehicle.setWheelSteering(i, isFront(i) ? steerCurveOf(state.steer) * wheelLockAngle(state.forwardSpeed) : 0);
     vehicle.setWheelEngineForce(i, 0);
     vehicle.setWheelBrake(i, 0);
   }
-  body.setAngularDamping(state.grounded === 0 ? CAR.airAngularDamping : CAR.angularDamping);
+  body.setAngularDamping(grounded ? 0 : state.grounded === 0 ? CAR.airAngularDamping : CAR.angularDamping);
   vehicle.updateVehicle(dt, undefined, WHEEL_GROUP);
 }
 

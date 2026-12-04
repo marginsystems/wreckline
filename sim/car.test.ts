@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createArena, disposeArena, initPhysics, stepArena, type Arena } from './arena.ts';
-import { BOOST_FULL, CAR, IDLE_INPUT, driveAcceleration, gearFor, placeCar, type CarInput } from './car.ts';
+import { BOOST_FULL, CAR, IDLE_INPUT, driveAcceleration, gearFor, gripYawRate, placeCar, steerCurveOf, wheelLockAngle, type CarInput } from './car.ts';
 import { TOWN, type Ramp, type Slab, type Town, type Wall } from './town.ts';
 
 before(() => initPhysics());
@@ -61,6 +61,56 @@ test('full lock on the throttle grips through the turn instead of sliding', () =
   assert.equal(drifted, false);
   assert.ok(widest < 0.2, `slip ${widest}`);
   disposeArena(arena);
+});
+
+function turningRadius(speed: number): number {
+  const arena = createArena(flat());
+  launch(arena, 150, -150, 0, speed);
+  run(arena, 2, { ...IDLE_INPUT, throttle: 0.35, steer: 1 }, (a) => {
+    const velocity = a.car.body.linvel();
+    const now = Math.hypot(velocity.x, velocity.z);
+    a.car.body.setLinvel({ x: (velocity.x * speed) / now, y: velocity.y, z: (velocity.z * speed) / now }, true);
+  });
+  const radius = arena.car.state.speed / Math.abs(arena.car.state.yawRate);
+  disposeArena(arena);
+  return radius;
+}
+
+test('full lock turns a town corner: a tight circle at low speed and about ten metres at 20 m/s', () => {
+  assert.ok(turningRadius(6) < 4, `${turningRadius(6)} m at 6 m/s`);
+  assert.ok(turningRadius(15) < 6.5, `${turningRadius(15)} m at 15 m/s`);
+  assert.ok(turningRadius(20) < 11, `${turningRadius(20)} m at 20 m/s`);
+});
+
+test('grip yaw follows the wheel at low speed and the grip limit at high speed', () => {
+  const lowSpeed = 2;
+  assert.ok(Math.abs(gripYawRate(lowSpeed) - (lowSpeed * Math.tan(CAR.maxSteerAngle)) / CAR.wheelbase) < 0.01);
+  const fast = 30;
+  assert.ok(gripYawRate(fast) <= CAR.lateralAccelLimit / fast);
+  assert.ok(gripYawRate(fast) > (CAR.lateralAccelLimit / fast) * 0.95);
+  assert.ok(gripYawRate(10) <= CAR.maxYawRate);
+  assert.equal(gripYawRate(0), 0);
+});
+
+test('the steering curve keeps full lock and is gentle near centre, and the wheels lock less at speed', () => {
+  assert.equal(steerCurveOf(1), 1);
+  assert.equal(steerCurveOf(-1), -1);
+  assert.ok(steerCurveOf(0.5) < 0.5);
+  assert.ok(wheelLockAngle(0) > wheelLockAngle(CAR.topSpeed));
+  assert.equal(wheelLockAngle(0), CAR.maxSteerAngle);
+});
+
+test('braking hard at full lock never breaks into a drift', () => {
+  for (const speed of [15, 22, 30]) {
+    const arena = createArena(flat());
+    launch(arena, 150, -150, 0, speed);
+    let drifted = false;
+    run(arena, 1, { ...IDLE_INPUT, brake: 1, steer: 1 }, (a) => {
+      drifted ||= a.car.state.drifting;
+    });
+    assert.equal(drifted, false, `drifted from ${speed} m/s`);
+    disposeArena(arena);
+  }
 });
 
 test('braking into a turn steps the tail out a little without spinning', () => {
