@@ -99,33 +99,3 @@ export function mergeParts(parts: readonly Part[]): THREE.BufferGeometry {
   merged.computeBoundingSphere();
   return merged;
 }
-
-function vertexCount(parts: readonly Part[]): number {
-  return parts.reduce((sum, piece) => sum + (piece.geometry.index ? piece.geometry.index.count : piece.geometry.getAttribute('position').count), 0);
-}
-
-export function variantGeometry(shared: readonly Part[], variants: readonly (readonly Part[])[], tuck: Vec3): THREE.BufferGeometry {
-  const merged = mergeParts([...shared, ...variants.flat()]);
-  const real = merged.getAttribute('position');
-  const base = new Float32Array(real.array);
-  let start = vertexCount(shared);
-  const targets = variants.map((variant) => {
-    const end = start + vertexCount(variant);
-    const delta = new Float32Array(base.length);
-    for (let i = start; i < end; i++) {
-      for (let axis = 0; axis < 3; axis++) {
-        const value = real.getComponent(i, axis);
-        const tucked = tuck[axis] ?? 0;
-        delta[i * 3 + axis] = value - tucked;
-        base[i * 3 + axis] = tucked;
-      }
-    }
-    start = end;
-    return new THREE.BufferAttribute(delta, 3);
-  });
-  merged.setAttribute('position', new THREE.BufferAttribute(base, 3));
-  merged.morphAttributes.position = targets;
-  merged.morphTargetsRelative = true;
-  merged.computeBoundingSphere();
-  return merged;
-}

@@ -95,19 +95,6 @@ export const BODY = {
       spread: 0.07,
     },
   },
-  skirt: {
-    profile: [
-      [0, 0.63],
-      [0.25, 0.565],
-      [0.275, 0.565],
-      [0.276, 0.585],
-      [0.236, 0.76],
-      [0.208, 0.9],
-      [0.182, 0.965],
-      [0, 0.985],
-    ] as Profile,
-    depth: 0.85,
-  },
   arm: {
     upper: { top: 0.058, bottom: 0.047, length: 0.28 },
     fore: { top: 0.047, bottom: 0.038, length: 0.25 },
@@ -206,13 +193,11 @@ function styleParts(style: HairStyle, colour: THREE.ColorRepresentation): Part[]
 
 const onHead = (parts: readonly Part[]): Part[] => placed(parts, [0, BODY.head.centre, 0]);
 
-export const hairTuck: Vec3 = [0, BODY.head.centre, 0];
-
-export function sharedHairParts(colour: THREE.ColorRepresentation): Part[] {
+function sharedHairParts(colour: THREE.ColorRepresentation): Part[] {
   return onHead(cropParts(colour));
 }
 
-export function hairStyleParts(style: HairStyle, colour: THREE.ColorRepresentation): Part[] {
+function hairStyleParts(style: HairStyle, colour: THREE.ColorRepresentation): Part[] {
   return onHead(styleParts(style, colour));
 }
 
@@ -232,14 +217,14 @@ export function capParts(colour: THREE.ColorRepresentation, ink: THREE.ColorRepr
   ]);
 }
 
-export function torsoShirtParts(shirt: THREE.ColorRepresentation): Part[] {
+function torsoShirtParts(shirt: THREE.ColorRepresentation): Part[] {
   const t = BODY.torso;
   const parts: Part[] = [part(lathe(t.profile, S.body).scale(1, 1, t.depth), shirt)];
   for (const side of SIDES) parts.push(part(lathe(t.sleeve.profile, S.body), shirt, [BODY.shoulderX * side, BODY.shoulderY, 0], [0, 0, t.sleeve.spread * side]));
   return parts;
 }
 
-export function torsoTrimParts(c: Omit<TorsoColours, 'shirt'>): Part[] {
+function torsoTrimParts(c: Omit<TorsoColours, 'shirt'>): Part[] {
   const t = BODY.torso;
   const collar = new THREE.TorusGeometry(t.collar.radius, t.collar.tube, t.collar.tubeSides, S.body).scale(1, t.collar.depth, 1);
   return [
@@ -252,12 +237,6 @@ export function torsoTrimParts(c: Omit<TorsoColours, 'shirt'>): Part[] {
 export function torsoParts(c: TorsoColours): Part[] {
   return [...torsoShirtParts(c.shirt), ...torsoTrimParts(c)];
 }
-
-export function skirtParts(colour: THREE.ColorRepresentation): Part[] {
-  return [part(lathe(BODY.skirt.profile, S.body).scale(1, 1, BODY.skirt.depth), colour)];
-}
-
-export const torsoTuck: Vec3 = [0, BODY.torso.chestY, 0];
 
 export function armParts(c: ArmColours, bend: number = BODY.arm.bend): Part[] {
   const a = BODY.arm;

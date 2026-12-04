@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { mergeParts, type Part } from './parts.ts';
-import { armParts, BODY, capParts, HAIR_STYLES, hairParts, headParts, legParts, skirtParts, torsoParts } from './person-shapes.ts';
+import { armParts, BODY, capParts, HAIR_STYLES, hairParts, headParts, legParts, torsoParts } from './person-shapes.ts';
 
 const W = 0xffffff;
 
@@ -77,12 +77,6 @@ test('each hair style covers the crown and has its own shape', () => {
   const keys = new Set(shapes.map((box) => [box.min.y, box.min.z, box.max.z].map((n) => n.toFixed(3)).join()));
   assert.equal(keys.size, HAIR_STYLES.length);
   assert.ok(bounds(capParts(W, W)).max.z > bounds(head).max.z, 'the cap peak sticks out over the face');
-});
-
-test('the skirt flares out from the waist past the hips', () => {
-  const skirt = bounds(skirtParts(W));
-  assert.ok(skirt.max.x > widthAt(torso.slice(0, 1), BODY.torso.waistY) * 1.5);
-  assert.ok(skirt.min.y > 0.45 && skirt.min.y < 0.65);
 });
 
 test('round pieces use 12 to 22 sides', () => {

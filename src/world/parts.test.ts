@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { capsule, capsuleProfile, mergeParts, part, placed, variantGeometry } from './parts.ts';
+import { capsule, capsuleProfile, mergeParts, part, placed } from './parts.ts';
 
 test('a tapered capsule runs from its top sphere down to a thinner bottom sphere', () => {
   const profile = capsuleProfile(0.09, 0.06, 0.4);
@@ -22,29 +22,4 @@ test('placed parts keep their own turn and offset, then take the group move', ()
   assert.ok(moved);
   const centre = new THREE.Box3().setFromBufferAttribute(moved.geometry.getAttribute('position') as THREE.BufferAttribute).getCenter(new THREE.Vector3());
   assert.ok(centre.distanceTo(new THREE.Vector3(3, 0, 0)) < 1e-6, `centre ${centre.toArray()}`);
-});
-
-test('variant pieces fold into a hidden point until their morph target opens them', () => {
-  const shared = [part(new THREE.BoxGeometry(1, 1, 1), 0xffffff)];
-  const first = [part(new THREE.SphereGeometry(0.3, 12, 6), 0xffffff, [0, 2, 0])];
-  const second = [part(new THREE.SphereGeometry(0.2, 12, 6), 0xffffff, [0, -2, 0])];
-  const tuck = [0, 0.1, 0] as const;
-  const geometry = variantGeometry(shared, [first, second], tuck);
-  const real = mergeParts([...shared, ...first, ...second]).getAttribute('position');
-  const base = geometry.getAttribute('position');
-  const targets = geometry.morphAttributes.position;
-  assert.ok(targets);
-  assert.equal(targets.length, 2);
-  assert.ok(geometry.morphTargetsRelative);
-  const sharedCount = mergeParts(shared).getAttribute('position').count;
-  const firstCount = mergeParts(first).getAttribute('position').count;
-  for (let i = 0; i < base.count; i++) {
-    const inShared = i < sharedCount;
-    const inFirst = !inShared && i < sharedCount + firstCount;
-    if (inShared) assert.equal(base.getY(i), real.getY(i));
-    else assert.ok(Math.abs(base.getY(i) - tuck[1]) < 1e-6);
-    const open = inFirst ? targets[0] : inShared ? null : targets[1];
-    const shown = base.getY(i) + (open ? open.getY(i) : 0);
-    assert.ok(Math.abs(shown - real.getY(i)) < 1e-6);
-  }
 });

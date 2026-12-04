@@ -83,7 +83,7 @@ async function boot(): Promise<void> {
   const fleet = createFleetView(LINEUP.map((spec) => ({ kind: spec.kind, paint: spec.paint, loadout: spec.loadout })));
   stage.scene.add(fleet.object);
   const crowd = createCrowd(town, Math.random, startAreas(town.spawn, LINEUP.length), town.spawn);
-  const people = createPedestrianView(crowd);
+  const people = createPedestrianView(crowd, import('./world/crowd-bake.ts').then((bake) => bake.loadCrowdCast(document.baseURI)));
   stage.scene.add(people.object);
   const flagger = createFlaggerView();
   const starter = starterSpot(town.spawn);

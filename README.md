@@ -2,7 +2,7 @@
 
 An arcade car-combat game in the browser, on Three.js, Rapier and TypeScript. Six cars line up on a grid in a cel-shaded, comic-book town; at GO everyone goes hunting. Ram the rivals, wreck them, and be the last car running before the clock hits zero. There is no shooting: your car is the weapon.
 
-Open source under the MIT licence. Everything in this repository is made for the game: the town, the car and the props are built in code, and the textures are drawn on canvases at load.
+Open source under the MIT licence. The town, the cars and the props are built in code, and the textures are drawn on canvases at load. The pedestrians are CC0 models and animations by Quaternius, dressed in code (see [People](#people)).
 
 ![The plaza](docs/plaza.jpg)
 
@@ -71,6 +71,16 @@ ELEVENLABS_API_KEY=your-key npm run sounds -- smash-crate --force
 
 Without a name it generates every missing file. `--force` replaces files that exist. The script brings every file to the same peak level and trims silence at the start of one-shot sounds.
 
+## People
+
+The pedestrians are the Quaternius [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) (a man and a woman with faces, eyes, eyebrows and four hairstyles) moved by clips from the [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), both CC0. The bodies come in underwear, so `tools/build-people.ts` cuts them along a neckline, sleeve, waist, hem and shoe line, tags every vertex with a clothing region, smooths the clothed parts and pushes them out a little, adds a skirt, decimates the body and writes three small files to `public/models/people/`. The game picks a skin tone, hair colour, top, bottoms and shoes for every person.
+
+At load the game samples each clip on the CPU and bakes the skinned poses into morph targets, so each of the four body and hair combinations draws as one instanced mesh, and the ink outlines and shadows follow the pose. To rebuild the files, download both packs and run:
+
+```bash
+npm run people -- "path/to/Universal Base Characters[Standard]" "path/to/UAL1_Standard.glb"
+```
+
 ## How the code is laid out
 
 - `sim/` is the game itself, with no Three.js and no DOM, so it runs and is tested in Node:
@@ -85,8 +95,8 @@ Without a name it generates every missing file. `--force` replaces files that ex
   - `car.ts`: the handling, ported from Rainline: its steering curve and speed-dependent steering rate, and its yaw model, which follows the front wheels at low speed and a lateral grip limit at speed (raised for Wreckline's 14 m streets). The car grips through turns, under throttle or brakes, and only the handbrake starts a slide (handbrake drifts and low-speed handbrake donuts, plus a nitro bar that fills while you drift). While grounded the handling owns the yaw rate, so Rapier's angular damping only settles pitch and roll. Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
   - `camera-boom.ts` and `camera-look.ts`: the chase camera's rules: what blocks it, rising over rival cars, and the mouse swing that springs back behind the car.
   - `arena.ts`: the physics world, the start grid, car-to-car contact damage, and which props count as knocked over.
-- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons, the crowd, the flag starter and the pickups), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
-- `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
+- `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons, the flag starter and the pickups, and the crowd: `crowd-paint.ts` dresses each person, `crowd-motion.ts` picks and blends the walk, jog, idle, talk and knocked-down clips from the walker's state, `crowd-bake.ts` bakes the clips into morph targets, and `pedestrian-view.ts` draws them), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
+- `tools/generate-sounds.ts` makes the sound files with ElevenLabs, and `tools/build-people.ts` builds the pedestrian models from the Quaternius packs.
 
 ```bash
 npm test

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeAssetSection } from './assets-file.ts';
 import { SOUND_DIRECTORY, SOUND_SPECS, soundFiles, type SoundSpec } from '../src/audio/sound-specs.ts';
 
 const GENERATOR = {
@@ -65,9 +66,9 @@ export function normalise(source: string, target: string, loop: boolean): void {
   renameSync(temporary, target);
 }
 
-function assetsTable(): string {
+function assetsTable(): string[] {
   const rows = SOUND_SPECS.flatMap((spec) => soundFiles(spec).map((file) => `| \`public/${SOUND_DIRECTORY}/${file}\` | Generated with the ElevenLabs sound effects API (${GENERATOR.model}) on a paid plan, which grants commercial use. Prompt: "${spec.prompt}" | Generated for Wreckline; the ElevenLabs paid plan grants commercial use, and the files ship with the game |`));
-  return ['# Assets', '', 'Everything else in this repository is made in code. These files are not.', '', '| File | Source | Licence |', '| --- | --- | --- |', ...rows, ''].join('\n');
+  return ['| File | Source | Licence |', '| --- | --- | --- |', ...rows];
 }
 
 mkdirSync(GENERATOR.outDirectory, { recursive: true });
@@ -86,4 +87,4 @@ for (const spec of SOUND_SPECS) {
     await generate(spec, file, key);
   }
 }
-writeFileSync(GENERATOR.assetsFile, assetsTable());
+writeAssetSection(GENERATOR.assetsFile, 'Sounds', assetsTable());

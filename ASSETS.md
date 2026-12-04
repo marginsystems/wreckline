@@ -2,6 +2,8 @@
 
 Everything else in this repository is made in code. These files are not.
 
+## Sounds
+
 | File | Source | Licence |
 | --- | --- | --- |
 | `public/sounds/engine-low-1.mp3` | Generated with the ElevenLabs sound effects API (eleven_text_to_sound_v2) on a paid plan, which grants commercial use. Prompt: "Big American V8 muscle car engine idling, deep lumpy low rumble, steady constant RPM, exterior recording, no revving, seamless loop" | Generated for Wreckline; the ElevenLabs paid plan grants commercial use, and the files ship with the game |
@@ -31,3 +33,13 @@ Everything else in this repository is made in code. These files are not.
 | `public/sounds/tick-1.mp3` | Generated with the ElevenLabs sound effects API (eleven_text_to_sound_v2) on a paid plan, which grants commercial use. Prompt: "Single sharp dry clock tick, close mic, no reverb" | Generated for Wreckline; the ElevenLabs paid plan grants commercial use, and the files ship with the game |
 | `public/sounds/time-up-1.mp3` | Generated with the ElevenLabs sound effects API (eleven_text_to_sound_v2) on a paid plan, which grants commercial use. Prompt: "Game show time up buzzer, loud harsh electric buzz, one long blast" | Generated for Wreckline; the ElevenLabs paid plan grants commercial use, and the files ship with the game |
 | `public/sounds/click-1.mp3` | Generated with the ElevenLabs sound effects API (eleven_text_to_sound_v2) on a paid plan, which grants commercial use. Prompt: "Arcade menu confirm button press, short crisp mechanical click with a tiny chime" | Generated for Wreckline; the ElevenLabs paid plan grants commercial use, and the files ship with the game |
+
+## People
+
+The pedestrians are CC0 models and animations by Quaternius ([licenses/CC0-1.0.txt](licenses/CC0-1.0.txt)), rebuilt with `npm run people`.
+
+| File | Source | Changes | Licence |
+| --- | --- | --- | --- |
+| `public/models/people/man.glb` | [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) by Quaternius: Superhero_Male_FullBody.gltf with its eyes and eyebrows, and the hairstyles Hair_SimpleParted, Hair_Buzzed, Hair_Beard | Built by `tools/build-people.ts`: textures dropped; the body cut along a neckline, sleeve, waist, hem and shoe line and every vertex tagged with a clothing region (skin, top, sleeve, bottoms, shins, shoes, hair, eyes) so the game paints everyday clothes over the underwear body; clothed parts smoothed over the muscles and pushed out slightly; body decimated to about 5200 triangles; hair made double sided. | CC0 1.0 |
+| `public/models/people/woman.glb` | [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) by Quaternius: Superhero_Female_FullBody.gltf with its eyes and eyebrows, and the hairstyles Hair_Long, Hair_Buns | Built by `tools/build-people.ts`: textures dropped; the body cut along a neckline, sleeve, waist, hem and shoe line and every vertex tagged with a clothing region (skin, top, sleeve, bottoms, shins, shoes, hair, eyes) so the game paints everyday clothes over the underwear body; clothed parts smoothed over the muscles and pushed out slightly; body decimated to about 5200 triangles; hair made double sided. A skirt is generated in code and skinned to the hips and thighs. | CC0 1.0 |
+| `public/models/people/moves.glb` | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) by Quaternius: Walk_Loop, Jog_Fwd_Loop, Idle_Loop, Idle_Talking_Loop, Hit_Chest, Jump_Loop | Built by `tools/build-people.ts`: only these clips, renamed walk, jog, idle, talk, flinch, air; mesh dropped; only joint rotations and the pelvis translation kept so the clips fit both bodies; keyframes resampled | CC0 1.0 |
