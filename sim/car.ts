@@ -48,13 +48,13 @@ export const CAR = {
   handbrakeDecel: 5,
   engineBrake: 1.6,
   drag: 0.035,
-  gripFull: 9.5,
-  gripCoastSlide: 1.8,
-  gripPowerSlide: 1.35,
+  gripFull: 12,
+  gripCoastSlide: 3.2,
+  gripPowerSlide: 2.6,
   gripHandbrake: 0.55,
   gripLossRate: 12,
-  gripRecoveryRate: 1.5,
-  driftEnterSlip: 0.14,
+  gripRecoveryRate: 4,
+  driftEnterSlip: 0.35,
   driftExitSlip: 0.05,
   driftMinSpeed: 4,
   driftExitSpeed: 1.2,
@@ -62,18 +62,11 @@ export const CAR = {
   powerOverThrottle: 0.8,
   powerOverSteer: 0.85,
   powerOverMinSpeed: 1.5,
-  kickThrottle: 0.6,
-  kickSteer: 0.8,
-  kickMinSpeed: 6,
-  kickSeconds: 0.18,
-  brakeFlickBrake: 0.5,
-  brakeFlickSteer: 0.6,
-  brakeFlickMinSpeed: 10,
   handbrakeMinSpeed: 3,
   powerSlideThrottle: 0.15,
   slipMinSpeed: 2,
-  maxYawRate: 2.8,
-  lateralAccelLimit: 22,
+  maxYawRate: 3.2,
+  lateralAccelLimit: 30,
   driftYawRate: 2.0,
   selfAlign: 1.4,
   yawResponse: 10,
@@ -155,7 +148,6 @@ export interface CarState {
   yawRate: number;
   grip: number;
   drifting: boolean;
-  kick: number;
   slip: number;
   boost: number;
   boosting: boolean;
@@ -239,7 +231,7 @@ export function createCar(world: RAPIER.World, x: number, z: number, yaw: number
   const state: CarState = {
     x, y, z, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vz: 0,
     speed: 0, forwardSpeed: 0, steer: 0, upY: 1, grounded: 0, airborne: 0, upsideDown: 0, impact: 0, sinceLanding: CAR.landingQuietSeconds,
-    yawRate: 0, grip: CAR.gripFull, drifting: false, kick: 0, slip: 0, boost: CAR.boostStart, boosting: false, gear: 0, rpm: CAR.rpmIdle, wheelSpin: 0,
+    yawRate: 0, grip: CAR.gripFull, drifting: false, slip: 0, boost: CAR.boostStart, boosting: false, gear: 0, rpm: CAR.rpmIdle, wheelSpin: 0,
     wheels: Array.from({ length: WHEEL_COUNT }, () => ({ steer: 0, spin: 0, suspension: CAR.suspensionRest, contact: false })),
   };
   const racer: Racer = { health: spec.health, armour: spec.armour, loadout: { ...spec.loadout }, wrecked: false };
@@ -256,7 +248,6 @@ function forwardOf(rotation: RAPIER.Rotation): { x: number; z: number } {
 function settleModel(state: CarState): void {
   state.yawRate = 0;
   state.steer = 0;
-  state.kick = 0;
   state.grip = CAR.gripFull;
   state.drifting = false;
   state.slip = 0;
@@ -346,11 +337,8 @@ export function stepHandling(state: CarState, motion: PlanarMotion, input: CarIn
   state.steer = damp(state.steer, input.steer, Math.abs(input.steer) > Math.abs(state.steer) ? CAR.steerInRate : CAR.steerOutRate, dt);
 
   const slip = speed > CAR.slipMinSpeed ? Math.atan2(lateral, Math.abs(forward)) : 0;
-  const powerOver = input.throttle > CAR.powerOverThrottle && Math.abs(state.steer) > CAR.powerOverSteer && speed > CAR.powerOverMinSpeed && speed < CAR.powerOverMaxSpeed;
-  const brakeFlick = input.brake > CAR.brakeFlickBrake && Math.abs(state.steer) > CAR.brakeFlickSteer && speed > CAR.brakeFlickMinSpeed;
-  const pushing = input.throttle > CAR.kickThrottle && Math.abs(state.steer) > CAR.kickSteer && speed > CAR.kickMinSpeed;
-  state.kick = pushing ? state.kick + dt : 0;
-  const provoked = powerOver || brakeFlick || state.kick > CAR.kickSeconds || (input.handbrake && speed > CAR.driftMinSpeed);
+  const powerOver = input.handbrake && input.throttle > CAR.powerOverThrottle && Math.abs(state.steer) > CAR.powerOverSteer && speed > CAR.powerOverMinSpeed && speed < CAR.powerOverMaxSpeed;
+  const provoked = powerOver || (input.handbrake && speed > CAR.driftMinSpeed);
   if (!state.drifting) state.drifting = provoked || (speed > CAR.driftMinSpeed && Math.abs(slip) > CAR.driftEnterSlip);
   else if (speed < CAR.driftExitSpeed || (!provoked && Math.abs(slip) < CAR.driftExitSlip)) state.drifting = false;
 

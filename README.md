@@ -35,7 +35,7 @@ Then open http://localhost:5191.
 | W or ↑ | Drive |
 | S or ↓ | Brake, then reverse |
 | A D or ← → | Steer |
-| Space | Handbrake (slides the rear) |
+| Space | Handbrake: the only way to start a drift |
 | Shift | Nitro: fills while you drift, burns for a burst of speed |
 | R | Flip the car back over |
 | Enter | Start, or start again |
@@ -81,7 +81,7 @@ Without a name it generates every missing file. `--force` replaces files that ex
   - `pedestrians.ts`: the crowd: walking the footpaths, crossing, fleeing cars, getting knocked over and coming back.
   - `town.ts`: the town layout, built from a seed (blocks of buildings, two parks, two car parks, a plaza with ramps, props along every sidewalk).
   - `props.ts`: what each prop is made of and weighs.
-  - `car.ts`: the handling, ported from Rainline's drift model (grip that breaks into a slide, power slides, handbrake turns, brake flicks, and a nitro bar that fills while you drift). Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
+  - `car.ts`: the handling, ported from Rainline's drift model. The car grips through turns, under throttle or brakes, and slides only when you pull the handbrake (handbrake drifts and low-speed handbrake donuts, plus a nitro bar that fills while you drift). Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
   - `arena.ts`: the physics world, the start grid, car-to-car contact damage, and which props count as knocked over.
 - `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons, the crowd, the flag starter and the pickups), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
 - `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
