@@ -25,6 +25,8 @@ export const INK = {
   fadeEnd: 420,
   farFade: 0.85,
   samples: 4,
+  creaseFadeStart: 14,
+  creaseFadeEnd: 45,
   flatNormal: { r: 0.5, g: 0.5, b: 1 },
 } as const;
 
@@ -61,6 +63,7 @@ uniform float far;
 uniform vec3 ink;
 uniform vec4 thresholds;
 uniform vec3 fade;
+uniform vec2 creaseFade;
 uniform vec2 pixel;
 uniform vec2 tanFov;
 uniform vec4 occlusion;
@@ -128,7 +131,7 @@ void main() {
   float depthEdge = smoothstep(thresholds.x, thresholds.y, curvature);
   vec3 n0 = normalAt(vUv);
   float bend = max(max(1.0 - dot(n0, normalAt(vUv - dx)), 1.0 - dot(n0, normalAt(vUv + dx))), max(1.0 - dot(n0, normalAt(vUv - dy)), 1.0 - dot(n0, normalAt(vUv + dy))));
-  float normalEdge = smoothstep(thresholds.z, thresholds.w, bend);
+  float normalEdge = smoothstep(thresholds.z, thresholds.w, bend) * (1.0 - smoothstep(creaseFade.x, creaseFade.y, 1.0 / max(w0, 0.000001)));
   float nearest = 1.0 / max(max(max(w0, wl), max(wr, wd)), wu);
   float distanceFade = 1.0 - smoothstep(fade.x, fade.y, nearest) * fade.z;
   float edge = max(depthEdge, normalEdge) * distanceFade;
@@ -172,6 +175,7 @@ export class InkPass {
         ink: { value: new THREE.Color(INK.colour) },
         thresholds: { value: new THREE.Vector4(INK.depthLow, INK.depthHigh, INK.normalLow, INK.normalHigh) },
         fade: { value: new THREE.Vector3(INK.fadeStart, INK.fadeEnd, INK.farFade) },
+        creaseFade: { value: new THREE.Vector2(INK.creaseFadeStart, INK.creaseFadeEnd) },
         pixel: { value: new THREE.Vector2(1, 1) },
         tanFov: { value: new THREE.Vector2(1, 1) },
         occlusion: { value: new THREE.Vector4(SHADE.occlusionRadius, SHADE.occlusionMinPixels, SHADE.occlusionStrength, SHADE.occlusionBias) },

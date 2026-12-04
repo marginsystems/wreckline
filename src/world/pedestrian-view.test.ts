@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { createCrowd, stepCrowd } from '../../sim/pedestrians.ts';
 import { buildTown, createRandom } from '../../sim/town.ts';
-import { createPedestrianView } from './pedestrian-view.ts';
+import { createPedestrianView, crowdGeometries, HAIR_VARIANTS, hairStyleOf, PEOPLE } from './pedestrian-view.ts';
 
 const town = buildTown();
 
@@ -16,12 +16,54 @@ test('the whole crowd draws with a handful of instanced meshes', () => {
   const view = createPedestrianView(crowd);
   const meshes = instances(view.object);
   assert.equal(meshes.length, view.object.children.length);
-  assert.ok(meshes.length <= 8, `${meshes.length} meshes`);
+  assert.equal(meshes.length, 6, 'head, hair, hat, torso, arms and legs: one draw each');
   for (const mesh of meshes) {
     assert.ok(mesh.count >= crowd.walkers.length);
     assert.ok(mesh.instanceColor, 'each walker has its own colours');
   }
-  assert.ok(meshes.filter((mesh) => mesh.castShadow).length <= 2, 'only the torso and legs cast shadows');
+  assert.deepEqual(
+    meshes.map((mesh) => mesh.castShadow),
+    [false, false, false, true, false, true],
+    'only the torso and legs cast shadows',
+  );
+});
+
+function influence(mesh: THREE.InstancedMesh, index: number, target: number): number {
+  const texture = mesh.morphTexture;
+  assert.ok(texture);
+  const width = texture.image.width;
+  const data = texture.image.data;
+  assert.ok(data instanceof Float32Array);
+  return data[index * width + 1 + target] ?? 0;
+}
+
+test('walkers wear different hair styles and some wear skirts, still in one draw per piece', () => {
+  const crowd = createCrowd(town, createRandom(3), []);
+  const view = createPedestrianView(crowd);
+  const [, hair, , torso] = instances(view.object);
+  assert.ok(hair && torso);
+  const seen = new Set<string>();
+  let skirts = 0;
+  crowd.walkers.forEach((walker, i) => {
+    const style = hairStyleOf(walker);
+    seen.add(style);
+    HAIR_VARIANTS.forEach((variant, k) => assert.equal(influence(hair, i, k), variant === style ? 1 : 0));
+    const outfit = PEOPLE.outfits[walker.look % PEOPLE.outfits.length];
+    const skirt = influence(torso, i, 0);
+    assert.equal(skirt, outfit?.bottom.kind === 'skirt' ? 1 : 0);
+    skirts += skirt;
+  });
+  assert.ok(seen.size >= 3, `${seen.size} hair styles`);
+  assert.ok(skirts > 0 && skirts < crowd.walkers.length);
+});
+
+test('a crowd member stands about 1.75 m tall', () => {
+  const shapes = crowdGeometries();
+  shapes.head.computeBoundingBox();
+  shapes.leg.computeBoundingBox();
+  const crown = shapes.head.boundingBox?.max.y ?? 0;
+  const sole = (shapes.leg.boundingBox?.min.y ?? 0) + PEOPLE.hipY;
+  assert.ok(crown - sole > 1.72 && crown - sole < 1.8, `${crown - sole} m`);
 });
 
 test('a knocked walker tumbles, then vanishes in a puff where they land', () => {
