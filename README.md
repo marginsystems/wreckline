@@ -4,6 +4,8 @@ An arcade car-combat game in the browser, on Three.js, Rapier and TypeScript. Si
 
 Open source under the MIT licence. The town, the cars and the props are built in code, and the textures are drawn on canvases at load. The pedestrians are CC0 models and animations by Quaternius, dressed in code (see [People](#people)).
 
+If you enjoy the game or find the code useful, please [star the repository](https://github.com/marginsystems/wreckline): it helps other players and developers find it.
+
 ![The plaza](docs/plaza.jpg)
 
 ![Smashing a parked car on the avenue](docs/smash.jpg)
