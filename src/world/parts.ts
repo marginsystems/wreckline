@@ -37,7 +37,7 @@ export function lathe(profile: Profile, segments: number, phiStart = 0, phiLengt
 }
 
 export function capsuleProfile(top: number, bottom: number, length: number, capRings: number = SHAPES.capRings): Profile {
-  const tangent = Math.asin(clampUnit((top - bottom) / length));
+  const tangent = Math.asin(clampUnit((bottom - top) / length));
   const points: [number, number][] = [];
   for (let i = 0; i <= capRings; i++) {
     const angle = -Math.PI / 2 + ((tangent + Math.PI / 2) * i) / capRings;
