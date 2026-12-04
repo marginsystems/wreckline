@@ -3,7 +3,7 @@ import { clamp, damp, lerp } from '../../sim/math.ts';
 import type { Crowd, Walker, WalkerMode } from '../../sim/pedestrians.ts';
 import { toon } from '../render/toon.ts';
 import { mergeParts, variantGeometry } from './parts.ts';
-import { armParts, BODY, capParts, HAIR_STYLES, hairStyleParts, hairTuck, headParts, legParts, sharedHairParts, skirtParts, torsoParts, torsoTuck, type HairStyle } from './person-shapes.ts';
+import { armParts, BODY, capParts, HAIR_STYLES, hairStyleParts, hairTuck, headParts, legParts, sharedHairParts, skirtParts, torsoShirtParts, torsoTrimParts, torsoTuck, type HairStyle } from './person-shapes.ts';
 
 type Bottom = { readonly kind: 'trousers'; readonly colour: number } | { readonly kind: 'skirt'; readonly tights: number };
 
@@ -66,7 +66,7 @@ type Look = (typeof PEOPLE)['builds'][number];
 
 export const HAIR_VARIANTS: readonly HairStyle[] = HAIR_STYLES.filter((style) => style !== 'crop');
 
-export function crowdGeometries(): Readonly<Record<'head' | 'hair' | 'hat' | 'torso' | 'arm' | 'leg', THREE.BufferGeometry>> {
+export function crowdGeometries(): Readonly<Record<'head' | 'hair' | 'hat' | 'torso' | 'trim' | 'arm' | 'leg', THREE.BufferGeometry>> {
   const white = PEOPLE.white;
   return {
     head: mergeParts(headParts({ skin: white, ink: PEOPLE.ink })),
@@ -76,7 +76,8 @@ export function crowdGeometries(): Readonly<Record<'head' | 'hair' | 'hat' | 'to
       hairTuck,
     ),
     hat: mergeParts(capParts(white, PEOPLE.ink)),
-    torso: variantGeometry(torsoParts({ shirt: white, collar: PEOPLE.trim, belt: PEOPLE.ink, buckle: PEOPLE.buckle }), [skirtParts(white)], torsoTuck),
+    torso: variantGeometry(torsoShirtParts(white), [skirtParts(white)], torsoTuck),
+    trim: mergeParts(torsoTrimParts({ collar: PEOPLE.trim, belt: PEOPLE.ink, buckle: PEOPLE.buckle })),
     arm: mergeParts(armParts({ sleeve: white, hand: white, cuff: null })),
     leg: mergeParts(legParts({ trousers: white, shoe: PEOPLE.shoe, sole: PEOPLE.sole, boot: null })),
   };
@@ -113,9 +114,10 @@ export function createPedestrianView(crowd: Crowd): PedestrianView {
   const hair = instanced(shapes.hair, count, material, false);
   const hat = instanced(shapes.hat, count, material, false);
   const torso = instanced(shapes.torso, count, material, true);
+  const trim = instanced(shapes.trim, count, material, true);
   const arms = instanced(shapes.arm, count * 2, material, false);
   const legs = instanced(shapes.leg, count * 2, material, true);
-  const meshes = [head, hair, hat, torso, arms, legs];
+  const meshes = [head, hair, hat, torso, trim, arms, legs];
   const object = new THREE.Group();
   object.name = 'pedestrians';
   object.add(...meshes);
@@ -138,6 +140,7 @@ export function createPedestrianView(crowd: Crowd): PedestrianView {
     paint(hair, i, PEOPLE.hairs[(walker.id * PEOPLE.hairPick + walker.build) % PEOPLE.hairs.length] ?? PEOPLE.white);
     paint(hat, i, outfit.hat ?? PEOPLE.white);
     paint(torso, i, outfit.shirt);
+    paint(trim, i, PEOPLE.white);
     choose(hair, i, HAIR_VARIANTS.indexOf(hairStyleOf(walker)), HAIR_VARIANTS.length);
     choose(torso, i, outfit.bottom.kind === 'skirt' ? 0 : -1, 1);
     for (const side of [0, 1]) {
@@ -169,7 +172,7 @@ export function createPedestrianView(crowd: Crowd): PedestrianView {
   };
 
   const hide = (i: number): void => {
-    for (const mesh of [head, hair, hat, torso]) mesh.setMatrixAt(i, hidden);
+    for (const mesh of [head, hair, hat, torso, trim]) mesh.setMatrixAt(i, hidden);
     for (const side of [0, 1]) {
       arms.setMatrixAt(i * 2 + side, hidden);
       legs.setMatrixAt(i * 2 + side, hidden);
@@ -187,6 +190,7 @@ export function createPedestrianView(crowd: Crowd): PedestrianView {
     root.compose(position.set(walker.x, walker.y + PEOPLE.pivot + bob, walker.z), rotation, scale.set(build[0], build[1], build[2])).multiply(unpivot);
     head.setMatrixAt(i, root);
     torso.setMatrixAt(i, root);
+    trim.setMatrixAt(i, root);
     hair.setMatrixAt(i, outfitOf(walker).hat === null ? root : hidden);
     hat.setMatrixAt(i, outfitOf(walker).hat === null ? hidden : root);
     const wave = clock * PEOPLE.flailSpeed + walker.id;

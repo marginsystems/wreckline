@@ -16,15 +16,15 @@ test('the whole crowd draws with a handful of instanced meshes', () => {
   const view = createPedestrianView(crowd);
   const meshes = instances(view.object);
   assert.equal(meshes.length, view.object.children.length);
-  assert.equal(meshes.length, 6, 'head, hair, hat, torso, arms and legs: one draw each');
+  assert.equal(meshes.length, 7, 'head, hair, hat, torso, trim, arms and legs: one draw each');
   for (const mesh of meshes) {
     assert.ok(mesh.count >= crowd.walkers.length);
     assert.ok(mesh.instanceColor, 'each walker has its own colours');
   }
   assert.deepEqual(
     meshes.map((mesh) => mesh.castShadow),
-    [false, false, false, true, false, true],
-    'only the torso and legs cast shadows',
+    [false, false, false, true, true, false, true],
+    'only the torso, its trim and the legs cast shadows',
   );
 });
 

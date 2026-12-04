@@ -232,17 +232,25 @@ export function capParts(colour: THREE.ColorRepresentation, ink: THREE.ColorRepr
   ]);
 }
 
-export function torsoParts(c: TorsoColours): Part[] {
+export function torsoShirtParts(shirt: THREE.ColorRepresentation): Part[] {
+  const t = BODY.torso;
+  const parts: Part[] = [part(lathe(t.profile, S.body).scale(1, 1, t.depth), shirt)];
+  for (const side of SIDES) parts.push(part(lathe(t.sleeve.profile, S.body), shirt, [BODY.shoulderX * side, BODY.shoulderY, 0], [0, 0, t.sleeve.spread * side]));
+  return parts;
+}
+
+export function torsoTrimParts(c: Omit<TorsoColours, 'shirt'>): Part[] {
   const t = BODY.torso;
   const collar = new THREE.TorusGeometry(t.collar.radius, t.collar.tube, t.collar.tubeSides, S.body).scale(1, t.collar.depth, 1);
-  const parts: Part[] = [
-    part(lathe(t.profile, S.body).scale(1, 1, t.depth), c.shirt),
+  return [
     part(ring(t.belt.top, t.belt.bottom, t.belt.height, S.body).scale(1, 1, t.belt.depth), c.belt, [0, t.belt.y, 0]),
     part(new THREE.BoxGeometry(...t.buckle.size), c.buckle, t.buckle.at),
     part(collar, c.collar, [0, t.collar.y, 0], [Math.PI / 2, 0, 0]),
   ];
-  for (const side of SIDES) parts.push(part(lathe(t.sleeve.profile, S.body), c.shirt, [BODY.shoulderX * side, BODY.shoulderY, 0], [0, 0, t.sleeve.spread * side]));
-  return parts;
+}
+
+export function torsoParts(c: TorsoColours): Part[] {
+  return [...torsoShirtParts(c.shirt), ...torsoTrimParts(c)];
 }
 
 export function skirtParts(colour: THREE.ColorRepresentation): Part[] {
