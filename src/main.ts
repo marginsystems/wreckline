@@ -122,6 +122,7 @@ async function boot(): Promise<void> {
     startCountdown(round);
     hud.hidePanels();
     chase.setMode('chase', arena.car.state);
+    controls.lookPixels();
   }
 
   const hud = createHud(root, start);
@@ -254,6 +255,7 @@ async function boot(): Promise<void> {
     for (const puff of people.puffs()) emitDust(fx, puff, Math.random);
     flagger.update(round.phase, round.countdown, round.elapsed, dt);
     fxView.update(fx, stage.camera);
+    chase.turn(controls.lookPixels());
     chase.update(stage.camera, arena.car.state, dt, (from, to) => boomHit(arena, from, to, CHASE.blockerMass), (from, to) => carInBoom(arena, from, to));
     stage.camera.updateMatrixWorld();
     for (const popup of popups.splice(0)) popupAt(popup.popup, popup.x, popup.y, popup.z);

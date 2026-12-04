@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAR, type CarState } from '../../sim/car.ts';
+import { RESTING_LOOK, stepLook, type Look } from '../../sim/camera-look.ts';
 import { boomPoint, placeBoom, RESTING_LIFT, stepBoom, stepLift, type Boom, type Lift, type Point } from '../../sim/camera-boom.ts';
 import { clamp, damp, dampAngle, smoothstep, wrapAngle } from '../../sim/math.ts';
 
@@ -55,10 +56,16 @@ export class ChaseCamera {
   private placed = false;
   private boom: Boom = { reach: Number.POSITIVE_INFINITY, inFront: true };
   private lift: Lift = RESTING_LIFT;
+  private look: Look = RESTING_LOOK;
+  private lookPixels = 0;
   mode: CameraMode = 'orbit';
 
   shake(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  turn(pixels: number): void {
+    this.lookPixels += pixels;
   }
 
   snap(): void {
@@ -81,19 +88,23 @@ export class ChaseCamera {
       const velocityHeading = car.speed > CHASE.velocityMinSpeed && car.forwardSpeed > 0 ? Math.atan2(car.vx, car.vz) : heading;
       const wanted = heading + clamp(wrapAngle(velocityHeading - heading), -0.6, 0.6) * CHASE.velocityBlend * smoothstep(3, 12, car.speed);
       this.yaw = this.placed ? dampAngle(this.yaw, wanted, CHASE.yawRate, dt) : heading;
+      this.look = stepLook(this.look, this.lookPixels, dt);
+      const view = this.yaw + this.look.offset;
       const distance = CHASE.distance + CHASE.distanceAtSpeed * pace;
-      const goal = new THREE.Vector3(car.x - Math.sin(this.yaw) * distance, car.y + CHASE.height + CHASE.heightAtSpeed * pace, car.z - Math.cos(this.yaw) * distance);
+      const goal = new THREE.Vector3(car.x - Math.sin(view) * distance, car.y + CHASE.height + CHASE.heightAtSpeed * pace, car.z - Math.cos(view) * distance);
       if (this.placed) {
         this.position.set(damp(this.position.x, goal.x, CHASE.positionRate, dt), damp(this.position.y, goal.y, CHASE.positionRate, dt), damp(this.position.z, goal.z, CHASE.positionRate, dt));
       } else this.position.copy(goal);
-      this.target.set(car.x + Math.sin(this.yaw) * CHASE.lookAhead, car.y + CHASE.lookHeight, car.z + Math.cos(this.yaw) * CHASE.lookAhead);
+      this.target.set(car.x + Math.sin(view) * CHASE.lookAhead, car.y + CHASE.lookHeight, car.z + Math.cos(view) * CHASE.lookAhead);
       fov += CHASE.fovAtSpeed * pace;
     } else {
+      this.look = RESTING_LOOK;
       const angle = heading + Math.PI * 0.75 + this.seconds * CHASE.orbitTurnsPerSecond * Math.PI * 2;
       this.position.set(car.x + Math.sin(angle) * CHASE.orbitRadius, car.y + CHASE.orbitHeight, car.z + Math.cos(angle) * CHASE.orbitRadius);
       this.target.set(car.x, car.y + 0.4, car.z);
     }
     this.placed = true;
+    this.lookPixels = 0;
     this.trauma = Math.max(0, this.trauma - CHASE.shakeDecay * dt);
     const shake = this.trauma * this.trauma * CHASE.shakeMetres;
     const t = this.seconds;

@@ -49,15 +49,40 @@ test('nitro raises the top speed and drains the bar', () => {
   disposeArena(arena);
 });
 
-test('full lock at speed breaks into a drift that ends once the wheel is straight', () => {
+test('full lock on the throttle grips through the turn instead of sliding', () => {
   const arena = createArena(flat());
   run(arena, 3, FLOOR_IT);
   let drifted = false;
-  run(arena, 1.2, { ...FLOOR_IT, steer: 1 }, (a) => {
+  let widest = 0;
+  run(arena, 1.5, { ...FLOOR_IT, steer: 1 }, (a) => {
+    drifted ||= a.car.state.drifting;
+    widest = Math.max(widest, Math.abs(a.car.state.slip));
+  });
+  assert.equal(drifted, false);
+  assert.ok(widest < 0.2, `slip ${widest}`);
+  disposeArena(arena);
+});
+
+test('braking into a turn steps the tail out a little without spinning', () => {
+  const arena = createArena(flat());
+  launch(arena, 0, 0, 0, 24);
+  let widest = 0;
+  run(arena, 1, { ...IDLE_INPUT, brake: 1, steer: 1 }, (a) => {
+    if (a.car.state.speed > 8) widest = Math.max(widest, Math.abs(a.car.state.slip));
+  });
+  assert.ok(widest < 0.3, `slip ${widest}`);
+  disposeArena(arena);
+});
+
+test('the handbrake starts a drift that ends once it is released and the wheel is straight', () => {
+  const arena = createArena(flat());
+  run(arena, 3, FLOOR_IT);
+  let drifted = false;
+  run(arena, 1, { ...FLOOR_IT, steer: 1, handbrake: true }, (a) => {
     drifted ||= a.car.state.drifting;
   });
   assert.ok(drifted);
-  run(arena, 3, FLOOR_IT);
+  run(arena, 2, FLOOR_IT);
   assert.equal(arena.car.state.drifting, false);
   disposeArena(arena);
 });

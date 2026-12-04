@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { ROSTER, WEAPON_LEVELS, type Loadout } from '../../sim/roster.ts';
-import { FLEET, FLEET_KINDS, fleetBodyGeometry, weaponParts, wheelSpot } from './fleet-shapes.ts';
+import { FLEET, FLEET_KINDS, fleetBodyGeometry, fleetWheelGeometry, weaponParts, wheelSpot } from './fleet-shapes.ts';
+import { WHEELS_PER_CAR } from './fleet-view.ts';
 import { mergeParts } from './parts.ts';
 
 const BARE: Loadout = { front: 0, side: 0, rear: 0 };
 const FULL: Loadout = { front: WEAPON_LEVELS, side: WEAPON_LEVELS, rear: WEAPON_LEVELS };
-const FIT = { across: 0.2, along: 0.3, fill: 0.95, roof: 1.4, weaponReach: 1.0 } as const;
+const FIT = { across: 0.2, along: 0.3, fill: 0.95, roof: 1.4, weaponReach: 1.0, carTriangles: 10500, wheelTriangles: 800 } as const;
 
 function bounds(geometry: THREE.BufferGeometry): THREE.Box3 {
   geometry.computeBoundingBox();
@@ -87,5 +88,25 @@ test('each frame roof sits at or just above the top of the drawn body', () => {
     geometry.computeBoundingBox();
     const top = geometry.boundingBox?.max.y ?? Number.NaN;
     assert.ok(spec.frame.roof >= top && spec.frame.roof - top < 0.1, `${kind} roof ${spec.frame.roof} against model top ${top.toFixed(2)}`);
+  }
+});
+
+const triangles = (geometry: THREE.BufferGeometry): number => (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
+
+test('each car with its loadout and four wheels stays within the triangle budget', () => {
+  const wheel = triangles(fleetWheelGeometry());
+  assert.ok(wheel <= FIT.wheelTriangles, `wheel ${wheel}`);
+  for (const kind of FLEET_KINDS) {
+    const spec = ROSTER[kind];
+    const total = triangles(fleetBodyGeometry(kind, spec.paint, spec.loadout)) + wheel * WHEELS_PER_CAR;
+    assert.ok(total <= FIT.carTriangles, `${kind} ${total}`);
+  }
+});
+
+test('each body is one geometry with a colour on every vertex', () => {
+  for (const kind of FLEET_KINDS) {
+    const geometry = fleetBodyGeometry(kind, ROSTER[kind].paint, FULL);
+    assert.equal(geometry.groups.length, 0, kind);
+    assert.equal(geometry.getAttribute('color').count, geometry.getAttribute('position').count, kind);
   }
 });

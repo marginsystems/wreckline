@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { clamp } from '../../sim/math.ts';
 import { stepSpring, type SpringSpec, type SpringState } from '../ui-spring.ts';
 import { toon } from '../render/toon.ts';
-import { box, cylinder, mergeParts, part, type Part } from './parts.ts';
+import { box, cylinder, lathe, mergeParts, part, placed, type Part, type Profile, type Vec3 } from './parts.ts';
+import { armParts, BODY, capParts, hairParts, headParts, legParts, torsoParts, type ArmColours } from './person-shapes.ts';
 
 export type FlaggerPhase = 'ready' | 'countdown' | 'running' | 'over';
 
@@ -23,13 +24,32 @@ export const FLAGGER = {
     chequerDark: 0x1d1a18,
     chequerLight: 0xf3efe6,
   },
-  shoulderX: 0.215,
-  shoulderY: 1.4,
-  hipX: 0.095,
-  hipY: 0.92,
+  shoulderX: BODY.shoulderX,
+  shoulderY: BODY.shoulderY,
+  hipX: BODY.hipX,
+  hipY: BODY.hipY,
   segments: 16,
+  hang: 0.14,
+  overalls: {
+    profile: [
+      [0, 0.87],
+      [0.168, 0.87],
+      [0.182, 0.92],
+      [0.176, 0.99],
+      [0.17, 1.06],
+      [0.152, 1.068],
+      [0, 1.068],
+    ] as Profile,
+    depth: 0.7,
+    bib: { size: [0.24, 0.25, 0.04] as Vec3, at: [0, 1.17, 0.112] as Vec3, lean: 0.1 },
+    pocket: { size: [0.11, 0.075, 0.014] as Vec3, at: [0, 1.17, 0.14] as Vec3, lean: 0.1 },
+    strapFront: { size: [0.05, 0.22, 0.03] as Vec3, x: 0.085, at: [1.36, 0.115] as const, lean: -0.22 },
+    strapBack: { size: [0.05, 0.4, 0.03] as Vec3, x: 0.085, at: [1.22, -0.118] as const },
+    button: { radius: 0.02, x: 0.085, at: [1.27, 0.137] as const },
+  },
   poleFrom: -0.58,
   poleLength: 1.05,
+  pole: { radius: 0.017, overhang: 0.1, knob: 0.03, knobRings: 6 },
   flagWidth: 0.72,
   flagHeight: 0.5,
   flagCols: 6,
@@ -72,55 +92,50 @@ export const FLAGGER = {
 
 const C = FLAGGER.colours;
 
-function bodyParts(): readonly Part[] {
-  const s = FLAGGER.segments;
-  const hang = 0.14;
-  const down = (length: number): [number, number, number] => [FLAGGER.shoulderX + Math.sin(hang) * length, FLAGGER.shoulderY - Math.cos(hang) * length, 0];
-  return [
-    part(cylinder(0.172, 0.176, 0.22, s).scale(1, 1, 0.74), C.denim, [0, 0.93, 0]),
-    part(cylinder(0.19, 0.17, 0.5, s).scale(1, 1, 0.7), C.shirt, [0, 1.19, 0]),
-    part(box(0.25, 0.27, 0.05), C.denim, [0, 1.13, 0.118]),
-    part(box(0.11, 0.075, 0.014), C.pocket, [0, 1.16, 0.148]),
-    part(box(0.05, 0.26, 0.03), C.denim, [0.085, 1.35, 0.11], [-0.18, 0, 0]),
-    part(box(0.05, 0.26, 0.03), C.denim, [-0.085, 1.35, 0.11], [-0.18, 0, 0]),
-    part(box(0.05, 0.4, 0.03), C.denim, [0.085, 1.22, -0.12]),
-    part(box(0.05, 0.4, 0.03), C.denim, [-0.085, 1.22, -0.12]),
-    part(new THREE.SphereGeometry(0.02, 8, 6), C.button, [0.085, 1.245, 0.146]),
-    part(new THREE.SphereGeometry(0.02, 8, 6), C.button, [-0.085, 1.245, 0.146]),
-    part(new THREE.SphereGeometry(0.094, 12, 8), C.shirt, [FLAGGER.shoulderX - 0.01, FLAGGER.shoulderY, 0]),
-    part(new THREE.SphereGeometry(0.094, 12, 8), C.shirt, [-FLAGGER.shoulderX + 0.01, FLAGGER.shoulderY, 0]),
-    part(cylinder(0.05, 0.056, 0.14, 12), C.skin, [0, 1.5, 0]),
-    part(new THREE.SphereGeometry(0.128, s, 12), C.skin, [0, 1.62, 0]),
-    part(new THREE.SphereGeometry(0.026, 10, 6), C.skin, [0, 1.605, 0.126]),
-    part(new THREE.SphereGeometry(0.018, 8, 6), C.ink, [0.045, 1.642, 0.113]),
-    part(new THREE.SphereGeometry(0.018, 8, 6), C.ink, [-0.045, 1.642, 0.113]),
-    part(new THREE.SphereGeometry(0.137, s, 6, Math.PI, Math.PI, Math.PI * 0.4, Math.PI * 0.3), C.hair, [0, 1.62, 0]),
-    part(new THREE.SphereGeometry(0.145, s, 8, 0, Math.PI * 2, 0, Math.PI / 2), C.cap, [0, 1.645, 0]),
-    part(cylinder(0.11, 0.115, 0.022, s), C.cap, [0, 1.652, 0.12]),
-    part(new THREE.SphereGeometry(0.062, 12, 8), C.hair, [0, 1.63, -0.15]),
-    part(cylinder(0.05, 0.02, 0.26, 12), C.hair, [0, 1.5, -0.18], [0.25, 0, 0]),
-    part(cylinder(0.05, 0.044, 0.56, 12), C.shirt, down(0.29), [0, 0, hang]),
-    part(new THREE.SphereGeometry(0.058, 12, 8), C.glove, down(0.6)),
-  ].map((piece) => ({ ...piece, at: piece.at ? ([piece.at[0], piece.at[1] - FLAGGER.hipY, piece.at[2]] as const) : ([0, -FLAGGER.hipY, 0] as const) }));
-}
+const SLEEVE: ArmColours = { sleeve: C.shirt, hand: C.glove, cuff: C.glove };
 
-function legParts(): readonly Part[] {
-  return [
-    part(cylinder(0.098, 0.094, 0.16, 12), C.denim, [0, -0.02, 0]),
-    part(cylinder(0.088, 0.08, 0.78, 12), C.denim, [0, -0.44, 0]),
-    part(box(0.13, 0.12, 0.22), C.boot, [0, -0.86, 0.03]),
-    part(new THREE.SphereGeometry(0.066, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.9, 1.05), C.boot, [0, -0.9, 0.13]),
-    part(box(0.14, 0.025, 0.3), C.sole, [0, -0.908, 0.05]),
+function overallParts(): Part[] {
+  const o = FLAGGER.overalls;
+  const parts: Part[] = [
+    part(lathe(o.profile, FLAGGER.segments).scale(1, 1, o.depth), C.denim),
+    part(box(...o.bib.size), C.denim, o.bib.at, [o.bib.lean, 0, 0]),
+    part(box(...o.pocket.size), C.pocket, o.pocket.at, [o.pocket.lean, 0, 0]),
   ];
+  for (const side of [1, -1]) {
+    parts.push(
+      part(box(...o.strapFront.size), C.denim, [o.strapFront.x * side, ...o.strapFront.at], [o.strapFront.lean, 0, 0]),
+      part(box(...o.strapBack.size), C.denim, [o.strapBack.x * side, ...o.strapBack.at]),
+      part(new THREE.SphereGeometry(o.button.radius, BODY.segments.small, BODY.segments.small / 2), C.button, [o.button.x * side, ...o.button.at]),
+    );
+  }
+  return parts;
 }
 
-function armParts(): readonly Part[] {
+function bodyParts(): readonly Part[] {
+  return placed(
+    [
+      ...torsoParts({ shirt: C.shirt, collar: C.shirt, belt: C.denim, buckle: C.button }),
+      ...overallParts(),
+      ...placed(armParts(SLEEVE), [FLAGGER.shoulderX, FLAGGER.shoulderY, 0], [0, 0, FLAGGER.hang]),
+      ...headParts({ skin: C.skin, ink: C.ink }),
+      ...hairParts('ponytail', C.hair),
+      ...capParts(C.cap, C.ink),
+    ],
+    [0, -FLAGGER.hipY, 0],
+  );
+}
+
+function flaggerLegParts(): readonly Part[] {
+  return legParts({ trousers: C.denim, shoe: C.boot, sole: C.sole, boot: C.boot });
+}
+
+function flagArmParts(): readonly Part[] {
   const tip = FLAGGER.poleFrom - FLAGGER.poleLength;
+  const pole = FLAGGER.pole;
   return [
-    part(cylinder(0.05, 0.044, 0.56, 12), C.shirt, [0, -0.29, 0]),
-    part(new THREE.SphereGeometry(0.058, 12, 8), C.glove, [0, -0.6, 0]),
-    part(cylinder(0.017, 0.017, FLAGGER.poleLength + 0.1, 10), C.pole, [0, FLAGGER.poleFrom - FLAGGER.poleLength / 2 + 0.05, 0]),
-    part(new THREE.SphereGeometry(0.03, 10, 6), C.pole, [0, tip, 0]),
+    ...armParts(SLEEVE, 0),
+    part(cylinder(pole.radius, pole.radius, FLAGGER.poleLength + pole.overhang, BODY.segments.small), C.pole, [0, FLAGGER.poleFrom - (FLAGGER.poleLength - pole.overhang) / 2, 0]),
+    part(new THREE.SphereGeometry(pole.knob, BODY.segments.small, pole.knobRings), C.pole, [0, tip, 0]),
   ];
 }
 
@@ -181,15 +196,15 @@ export function createFlaggerView(): FlaggerView {
   arm.name = 'flag-arm';
   arm.rotation.order = 'ZXY';
   arm.position.set(-FLAGGER.shoulderX, FLAGGER.shoulderY - FLAGGER.hipY, 0);
-  const legLeft = rigid(legParts(), material, false);
-  const legRight = rigid(legParts(), material, false);
+  const legLeft = rigid(flaggerLegParts(), material, false);
+  const legRight = rigid(flaggerLegParts(), material, false);
   legLeft.position.set(FLAGGER.hipX, FLAGGER.hipY, 0);
   legRight.position.set(-FLAGGER.hipX, FLAGGER.hipY, 0);
   const cloth = clothGeometry();
   const flag = new THREE.Mesh(cloth.geometry, toon({ vertexColors: true, side: THREE.DoubleSide }));
   flag.castShadow = true;
   flag.name = 'flag';
-  arm.add(rigid(armParts(), material, false), flag);
+  arm.add(rigid(flagArmParts(), material, false), flag);
   upper.add(rigid(bodyParts(), material, true), arm);
   figure.add(legLeft, legRight, upper);
   object.add(figure);

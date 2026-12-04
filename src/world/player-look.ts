@@ -37,4 +37,10 @@ export const PLAYER_BODY: BodyStyle = {
   roofFront: 0.12,
   roofHeight: 0.66,
   cabinInset: 0.2,
+  round: 4,
+  tumblehome: 0.1,
+  cabinLean: 0.14,
+  corner: 0.3,
+  flare: 0.07,
+  lamp: 'round',
 };
