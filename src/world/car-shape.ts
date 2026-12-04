@@ -500,7 +500,7 @@ export function surfaceStrip(sectionAt: (z: number) => Section, from: number, to
     const section = sectionAt(z);
     const xs: number[] = [];
     for (let i = 0; i <= across; i++) xs.push(from + ((to - from) * i) / across);
-    const at = (x: number, offset: number): THREE.Vector3 => new THREE.Vector3(x, topAt(section, x) + offset, z);
+    const at = (x: number, offset: number): THREE.Vector3 => new THREE.Vector3(x, topAt(section, Math.abs(x)) + offset, z);
     return [...xs.map((x) => at(x, -sink)), ...[...xs].reverse().map((x) => at(x, lift))];
   });
   return loft(rings);
