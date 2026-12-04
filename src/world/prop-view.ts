@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PropBody } from '../../sim/arena.ts';
 import { PROP_KINDS, type PropKind } from '../../sim/props.ts';
 import { toon } from '../render/toon.ts';
-import { carBodyParts, wheelParts, type BodyStyle } from './car-shape.ts';
+import { PROP_DETAIL, PROP_WHEEL, carBodyParts, wheelParts, type BodyStyle } from './car-shape.ts';
 import { box, cylinder, mergeParts, part, type Part } from './parts.ts';
 
 export const PROP_LOOK = {
@@ -35,11 +35,17 @@ const PARKED_BODY: BodyStyle = {
   roofFront: 0.14,
   roofHeight: 0.6,
   cabinInset: 0.18,
+  round: 4,
+  tumblehome: 0.08,
+  cabinLean: 0.12,
+  corner: 0.28,
+  flare: 0.03,
+  lamp: 'wide',
 };
 
-function parkedParts(): readonly Part[] {
-  const parts: Part[] = carBodyParts(PARKED_BODY, { paint: PROP_LOOK.bodyWhite, trim: 0x4a4744, glass: PROP_LOOK.glass, lamp: PROP_LOOK.lampHead, tail: 0xd8442e, chrome: PROP_LOOK.chrome });
-  for (const x of [0.8, -0.8]) for (const z of [PARKED_BODY.frontWheelZ, PARKED_BODY.rearWheelZ]) parts.push(...wheelParts(0.33, 0.24, { tyre: PROP_LOOK.tyre, rim: PROP_LOOK.rim, hub: PROP_LOOK.dark }, [x, PARKED_BODY.wheelCentreY, z]));
+export function parkedParts(): readonly Part[] {
+  const parts: Part[] = carBodyParts(PARKED_BODY, { paint: PROP_LOOK.bodyWhite, trim: 0x4a4744, glass: PROP_LOOK.glass, lamp: PROP_LOOK.lampHead, tail: 0xd8442e, chrome: PROP_LOOK.chrome, bumper: 0x4a4744, lip: PROP_LOOK.bodyWhite, roof: PROP_LOOK.bodyWhite }, PROP_DETAIL);
+  for (const x of [0.8, -0.8]) for (const z of [PARKED_BODY.frontWheelZ, PARKED_BODY.rearWheelZ]) parts.push(...wheelParts(0.33, 0.24, { tyre: PROP_LOOK.tyre, rim: PROP_LOOK.rim, hub: PROP_LOOK.dark }, [x, PARKED_BODY.wheelCentreY, z], PROP_WHEEL));
   return parts;
 }
 
