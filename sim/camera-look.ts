@@ -34,7 +34,8 @@ export const RESTING_LOOK: Look = { aim: 0, offset: 0, velocity: 0, idle: Number
 export function stepLook(look: Look, pixels: number, dt: number, tuning: LookTuning = LOOK): Look {
   const idle = pixels === 0 ? look.idle + dt : 0;
   const returning = idle > tuning.holdSeconds;
-  const aim = returning ? 0 : clamp(look.aim - pixels * tuning.radiansPerPixel, -tuning.maxOffset, tuning.maxOffset);
+  const base = look.idle > tuning.holdSeconds ? look.offset : look.aim;
+  const aim = returning ? 0 : clamp(base - pixels * tuning.radiansPerPixel, -tuning.maxOffset, tuning.maxOffset);
   const stiffness = returning ? tuning.returnStiffness : tuning.followStiffness;
   const damping = returning ? tuning.returnDamping : tuning.followDamping;
   let offset = look.offset;
