@@ -22,11 +22,15 @@ function flagHeight(view: FlaggerView): number {
 
 test('the starter is a few meshes placed where she is told', () => {
   const view = createFlaggerView();
-  let meshes = 0;
+  const meshes: THREE.Mesh[] = [];
   view.object.traverse((child) => {
-    if (child instanceof THREE.Mesh) meshes++;
+    if (child instanceof THREE.Mesh) meshes.push(child);
   });
-  assert.ok(meshes <= 6, `${meshes} meshes`);
+  assert.equal(meshes.length, 5, 'body, two legs, the flag arm and the flag');
+  assert.equal(meshes.filter((mesh) => mesh.castShadow).length, 2, 'only the body and the flag cast shadows');
+  view.object.updateMatrixWorld(true);
+  const height = new THREE.Box3().setFromObject(part(view, 'figure')).max.y;
+  assert.ok(height > 1.72 && height < 1.85, `${height} m with her cap on`);
   view.place(4, -20, Math.PI / 2);
   assert.deepEqual(view.object.position.toArray(), [4, 0, -20]);
 });
