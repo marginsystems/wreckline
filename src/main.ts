@@ -122,6 +122,7 @@ async function boot(): Promise<void> {
     startCountdown(round);
     hud.hidePanels();
     chase.setMode('chase', arena.car.state);
+    controls.lookPixels();
   }
 
   const hud = createHud(root, start);
