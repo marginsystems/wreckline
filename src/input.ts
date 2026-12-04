@@ -5,6 +5,7 @@ const DEADZONE = 0.12;
 export interface Controls {
   read(): CarInput;
   consume(code: string): boolean;
+  lookPixels(): number;
 }
 
 const axis = (value: number): number => (Math.abs(value) < DEADZONE ? 0 : (value - Math.sign(value) * DEADZONE) / (1 - DEADZONE));
@@ -15,6 +16,10 @@ export function createControls(target: Window): Controls {
   const held = new Set<string>();
   const pressed = new Set<string>();
   const padHeld = new Set<number>();
+  let mouseX = 0;
+  target.addEventListener('mousemove', (event) => {
+    mouseX += event.movementX;
+  });
   target.addEventListener('keydown', (event) => {
     if (event.code === 'Space' || event.code === 'Enter' || event.code.startsWith('Arrow')) event.preventDefault();
     if (!event.repeat) pressed.add(event.code);
@@ -53,6 +58,11 @@ export function createControls(target: Window): Controls {
     },
     consume(code) {
       return pressed.delete(code);
+    },
+    lookPixels() {
+      const pixels = mouseX;
+      mouseX = 0;
+      return pixels;
     },
   };
 }

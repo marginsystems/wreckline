@@ -37,6 +37,7 @@ Then open http://localhost:5191.
 | A D or ← → | Steer |
 | Space | Handbrake: starts a drift (a slide past about 20° also starts one, after a hit for example) |
 | Shift | Nitro: fills while you drift, burns for a burst of speed |
+| Mouse left and right | Swing the view around the car; it springs back behind you when the mouse rests |
 | R | Flip the car back over |
 | Enter | Start, or start again |
 | M | Sound on or off |
@@ -82,6 +83,7 @@ Without a name it generates every missing file. `--force` replaces files that ex
   - `town.ts`: the town layout, built from a seed (blocks of buildings, two parks, two car parks, a plaza with ramps, props along every sidewalk).
   - `props.ts`: what each prop is made of and weighs.
   - `car.ts`: the handling, ported from Rainline's drift model. The car grips through turns, under throttle or brakes, and slides when you pull the handbrake or when the slip passes about 20° (handbrake drifts and low-speed handbrake donuts, plus a nitro bar that fills while you drift). Each fixed step it sets the Rapier body's planar velocity and yaw rate while the car is on the ground; Rapier's raycast wheels only hold the car up, so curbs are bumps and collisions, ramps and jumps stay physical. The car rights itself when stuck on its roof.
+  - `camera-boom.ts` and `camera-look.ts`: the chase camera's rules: what blocks it, rising over rival cars, and the mouse swing that springs back behind the car.
   - `arena.ts`: the physics world, the start grid, car-to-car contact damage, and which props count as knocked over.
 - `src/` draws it and reads input: `render/` (the stage, toon materials, the ink-outline pass, the painted sky and the canvas-painted textures), `world/` (town, props, the six race cars and their weapons, the crowd, the flag starter and the pickups), `effects/` (smash bursts, debris, dust and skid marks), `camera/`, `hud/`, `audio/` (the Web Audio player and the mixing rules).
 - `tools/generate-sounds.ts` makes the sound files with ElevenLabs.
